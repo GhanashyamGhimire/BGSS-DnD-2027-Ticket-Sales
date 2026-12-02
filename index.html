@@ -2231,9 +2231,9 @@
          Operator-only, reached from the Operator page — there is no
          link to it from Home. The emcee's running order on their
          phone: the programme from the sheet's "Programme" tab
-         (PROGRAMME_CSV_URL) with tap-to-mark-current and a Next
+         (the endpoint's programme rows) with tap-to-mark-current and a Next
          button, and the bail queue from the "Bail requests" tab
-         (BAILS_CSV_URL) in the order requests were submitted. Both
+         (the endpoint's bail rows) in the order requests were submitted. Both
          feeds fail closed: an empty URL, an unreachable feed or an
          unreadable one shows a plain "not available yet" message and
          never any stand-in data. -->
@@ -2274,8 +2274,8 @@
     </div>
 
     <!-- ================= BOOKINGS =================
-         Every booking from the sheet's published bookings feed
-         (BOOKINGS_CSV_URL: Name, Ticket numbers, Status — never a
+         Every booking from the endpoint's bookings list
+         (name, tickets, status — never a
          phone number or contact detail), each printed as a ticket
          stub with the buyer's name masked. Reached from the
          confirmation view and from the small "See who's already
@@ -2371,61 +2371,63 @@
            live GitHub page — bookings and settings saved, yet the
            page reported "couldn't reach the ticket sheet"). So every
            write is sent fire-and-forget (see postToSheet) and then
-           confirmed by reading the sheet's own published feeds — the
-           same GET feeds the page already reads successfully for the
+           confirmed by re-reading the Apps Script endpoint's JSON —
+           the same GET the page already reads successfully for the
            sold/held lists, the settings gates and the tallies — until
            the change shows up there (see pollSheetFeed). Only a write
            the feeds never show is reported as failed. If the URL is
            ever emptied, writes that have no feed to verify against
            are skipped and the flow continues as before. */
+        /* The same endpoint serves every live READ on the page: a GET
+           returns one JSON object — { ok, tickets: { issued, pending },
+           bookings: [{ name, tickets, status }], bails: [rows],
+           programme: [rows], settings: { bail_visible, event_day_live,
+           feedback_live }, votes: [rows] } — and fetchPortalData()
+           (below, beside postToSheet) is the single reader for it.
+           The ticket lists, public bookings, bail queue, programme,
+           settings gates and vote tally all read from it; there are
+           no published-CSV feeds any more. */
         var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyV2NQMQb_KOrXPvqTb6Gi7QU-ytzvdPlyHJshpIOvQnK88tbVNUNU6uXfQN2VCMlPG9w/exec";
 
-        /* SETTINGS_CSV_URL: published CSV of the "Settings" tab in the
-           same Ticket Sales sheet. Home reads the bail_visible flag
-           from it to decide whether the big bail banner shows, and the
-           event_day_live flag to decide whether the Best Dressed vote
-           and live tally show, and the feedback_live flag to decide
-           whether the "Tell us how it went" feedback card shows.
-           Whenever
-           the feed can't be reached or the flag is absent or false, the
-           banner stays hidden and the bail page shows its "opens on the
-           night" message instead of the form. The operator flips the
-           flags from the Operator page; that POSTs the new
-           value to the Apps Script above (type:"setting"), which
-           writes it into the Settings tab. */
-        var SETTINGS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSXeTU81q2D1VhBwVfKZw_lr9qs-XXRJFmuKbJYp2f9_zVlZNguAH3ISf35ISUdKCwwJAeepZgaMmMt/pub?gid=1212237606&single=true&output=csv";
 
-        /* PROGRAMME_CSV_URL: published CSV of the "Programme" tab in
-           the same Ticket Sales sheet — the Emcee page's running
-           order. Columns: Order, Time, Act, Performer, Song, Notes.
-           Left EMPTY until that tab is published; while it is empty
-           (or the feed can't be reached) the Emcee page shows a plain
-           "programme is not available yet" message and no acts at
-           all, rather than stand-in data. */
-        var PROGRAMME_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSXeTU81q2D1VhBwVfKZw_lr9qs-XXRJFmuKbJYp2f9_zVlZNguAH3ISf35ISUdKCwwJAeepZgaMmMt/pub?gid=640044488&single=true&output=csv";
+        /* ---------- live reads: the endpoint's JSON ----------
+           fetchPortalData GETs the Apps Script endpoint once and
+           resolves with its parsed JSON object ({ ok, tickets,
+           bookings, bails, programme, settings, votes }), or null
+           when the endpoint can't be reached or doesn't answer with
+           that object — every reader fails closed on null, exactly
+           as it did when a CSV feed couldn't be reached. */
+        function fetchPortalData() {
+          if (!APPS_SCRIPT_URL || !window.fetch) { return Promise.resolve(null); }
+          var sep = APPS_SCRIPT_URL.indexOf("?") === -1 ? "?" : "&";
+          return fetch(APPS_SCRIPT_URL + sep + "cb=" + Date.now(), { cache: "no-store" }).then(function (res) {
+            if (!res.ok) { throw new Error("endpoint fetch failed"); }
+            return res.json();
+          }).then(function (data) {
+            return data && typeof data === "object" ? data : null;
+          }).catch(function () { return null; });
+        }
 
-        /* BAILS_CSV_URL: published CSV of the "Bail requests" tab in
-           the same Ticket Sales sheet — the Emcee page's bail queue.
-           Columns: Timestamp, Name, Amount, Song requested, People
-           asked to dance, Event, Contact, Status. Left EMPTY until
-           that tab is published; while it is empty (or the feed can't
-           be reached) the Emcee page shows a plain message and no
-           bails at all, rather than stand-in data. */
-        var BAILS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSXeTU81q2D1VhBwVfKZw_lr9qs-XXRJFmuKbJYp2f9_zVlZNguAH3ISf35ISUdKCwwJAeepZgaMmMt/pub?gid=883402173&single=true&output=csv";
+        /* Normalises the endpoint's "raw rows" sections (bails,
+           programme, votes) into an array of row arrays whose first
+           row is the header, whichever shape the script sends: rows
+           already as arrays pass through untouched; rows as objects
+           are laid out under a header built from their keys. */
+        function toRowArrays(raw) {
+          if (!raw || !raw.length) { return []; }
+          if (Array.isArray(raw[0])) { return raw; }
+          if (typeof raw[0] === "object") {
+            var keys = Object.keys(raw[0]);
+            var out = [keys];
+            raw.forEach(function (r) {
+              out.push(keys.map(function (k) { return r[k]; }));
+            });
+            return out;
+          }
+          return [];
+        }
 
-        /* BOOKINGS_CSV_URL: published CSV of the sheet's public
-           bookings tab — three columns only: Name, Ticket numbers,
-           Status (Pending / Confirmed / Issued / Cancelled). No phone
-           numbers or contact details are ever in this feed. It feeds
-           the bookings page (#bookings), where names are masked, and
-           the post-purchase confirmation, which reads the live status
-           of the buyer's own tickets from it. If the feed can't be
-           reached, the bookings page shows a plain "not available
-           yet" message and the confirmation keeps its starting
-           "Pending verification" status — never stand-in data. */
-        var BOOKINGS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSXeTU81q2D1VhBwVfKZw_lr9qs-XXRJFmuKbJYp2f9_zVlZNguAH3ISf35ISUdKCwwJAeepZgaMmMt/pub?gid=744802544&single=true&output=csv";
-
-        /* ---------- sheet writes: send, then verify via the feeds ----------
+        /* ---------- sheet writes: send, then verify via the endpoint ----------
            postToSheet POSTs a payload to the Apps Script with
            mode:"no-cors": the request is delivered and the script
            runs, but the response is opaque — deliberately unread,
@@ -2438,11 +2440,10 @@
            dispatched, and "skipped" when there is no script URL.
            Even a "failed" dispatch may have landed, so callers
            always confirm with pollSheetFeed either way.
-           pollSheetFeed re-reads a published sheet feed every few
-           seconds until check(text) sees the write in it (the
-           published feeds refresh within about a minute of a sheet
-           edit) or the attempts run out — 16 attempts ≈ a minute.
-           It resolves true only when the feed itself shows the
+           pollSheetFeed re-reads the endpoint's JSON every few
+           seconds until check(data) sees the write in it or the
+           attempts run out — 16 attempts ≈ a minute.
+           It resolves true only when the endpoint itself shows the
            change, so the page never claims a write it hasn't seen
            confirmed in the sheet. */
         function postToSheet(payload) {
@@ -2469,19 +2470,15 @@
             return state;
           });
         }
-        function pollSheetFeed(url, check, attempts, onPolling) {
+        function pollSheetFeed(check, attempts, onPolling) {
           return new Promise(function (resolve) {
-            if (!url || !window.fetch) { resolve(false); return; }
+            if (!APPS_SCRIPT_URL || !window.fetch) { resolve(false); return; }
             var left = attempts;
             var announced = false;
             (function attempt() {
-              var sep = url.indexOf("?") === -1 ? "?" : "&";
-              fetch(url + sep + "cb=" + Date.now(), { cache: "no-store" }).then(function (res) {
-                if (!res.ok) { throw new Error("feed fetch failed"); }
-                return res.text();
-              }).then(function (text) {
-                if (check(text || "")) { resolve(true); return; }
-                throw new Error("write not in feed yet");
+              fetchPortalData().then(function (data) {
+                if (data && check(data)) { resolve(true); return; }
+                throw new Error("write not in endpoint yet");
               }).catch(function () {
                 left--;
                 if (left <= 0) { resolve(false); return; }
@@ -2588,24 +2585,19 @@
         setInterval(tick, 1000);
 
         /* ---------- capacity, sold & held tickets ----------
-           Venue capacity is 50 pax. Ticket states are looked up from the
-           published feed tab of the BGSS D&D 2027 Ticket Sales sheet
-           (fetched as CSV each time the picker or payment page opens;
-           Google refreshes published sheets within a few minutes of an
-           edit). In the feed, ticket numbers listed under "Issued" are
-           Sold; numbers listed under "Pending" are Held — pending
-           verification (sheet Status "Pending payment" or "Paid - to
-           issue") and cannot be picked.
-           If the fetch fails — Muse's hosting security policy blocks
-           docs.google.com in desktop browsers, though the mobile Muse
-           app lets it through — the picker says so plainly on its live
-           status line and falls back to the last known lists below (the
-           tickets currently Issued in the sheet). It never silently
-           shows all-available as if that were live data. */
+           Venue capacity is 50 pax. Ticket states are looked up from
+           the Apps Script endpoint's JSON (fetched each time the
+           picker or payment page opens): ticket numbers in
+           tickets.issued are Sold; numbers in tickets.pending are
+           Held — pending verification (sheet Status "Pending payment"
+           or "Paid - to issue") and cannot be picked.
+           If the fetch fails, the picker says so plainly on its live
+           status line and falls back to the last known lists below.
+           It never silently shows all-available as if that were live
+           data. */
         var CAPACITY = 50;
         var SOLD_TICKETS = [];
         var HELD_TICKETS = [];
-        var SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSXeTU81q2D1VhBwVfKZw_lr9qs-XXRJFmuKbJYp2f9_zVlZNguAH3ISf35ISUdKCwwJAeepZgaMmMt/pub?gid=203199871&single=true&output=csv";
         var soldSet = {}, heldSet = {};
         SOLD_TICKETS.forEach(function (n) { soldSet[n] = true; });
         function soldCount() { return Object.keys(soldSet).length; }
@@ -2669,59 +2661,26 @@
           renderSelection();
         }
 
-        /* minimal CSV parser (handles quoted cells, commas inside quotes) */
-        function parseCsv(text) {
-          var rows = [], row = [], cell = "", inQ = false;
-          for (var i = 0; i < text.length; i++) {
-            var c = text.charAt(i);
-            if (inQ) {
-              if (c === "\"") {
-                if (text.charAt(i + 1) === "\"") { cell += "\""; i++; }
-                else { inQ = false; }
-              } else { cell += c; }
-            } else if (c === "\"") { inQ = true; }
-            else if (c === ",") { row.push(cell); cell = ""; }
-            else if (c === "\n" || c === "\r") {
-              if (c === "\r" && text.charAt(i + 1) === "\n") { i++; }
-              row.push(cell); cell = "";
-              rows.push(row); row = [];
-            } else { cell += c; }
-          }
-          if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-          return rows;
-        }
-        /* The feed lists ticket numbers in columns: an "Issued"
-           column (Sold) and a "Pending" column (Held). Each column
-           is read under its own header — a header cell switches the
-           group for the numbers below it in that same column only,
-           so the two columns never bleed into each other when the
-           rows are scanned. Every run of digits in a cell is a
-           ticket number ("DD-001" -> 1, "1, 2" -> 1 and 2). Numbers
-           before any header default to the Sold group, matching the
-           original feed, and a number listed as Issued always wins
-           over Held. */
-        function parseFeed(text) {
-          var sold = {}, held = {}, colMode = {};
-          parseCsv(text).forEach(function (r) {
-            r.forEach(function (cellVal, col) {
-              var t = String(cellVal).toLowerCase();
-              if (t.indexOf("pending") !== -1 || t.indexOf("held") !== -1) { colMode[col] = "held"; }
-              else if (t.indexOf("issued") !== -1 || t.indexOf("sold") !== -1) { colMode[col] = "sold"; }
-              var m = String(cellVal).match(/\d+/g);
-              if (!m) { return; }
-              var mode = colMode[col] || "sold";
-              m.forEach(function (d) {
-                var n = parseInt(d, 10);
-                if (n >= 1 && n <= CAPACITY) { (mode === "held" ? held : sold)[n] = true; }
-              });
-            });
+        /* The endpoint lists ticket numbers directly:
+           tickets.issued (Sold) and tickets.pending (Held). A number
+           listed as Issued always wins over Held. */
+        function ticketsFromData(data) {
+          var sold = {}, held = {};
+          var t = (data && data.tickets) || {};
+          (t.pending || []).forEach(function (v) {
+            var n = parseInt(v, 10);
+            if (n >= 1 && n <= CAPACITY) { held[n] = true; }
           });
-          Object.keys(sold).forEach(function (k) { delete held[k]; });
+          (t.issued || []).forEach(function (v) {
+            var n = parseInt(v, 10);
+            if (n >= 1 && n <= CAPACITY) { sold[n] = true; delete held[n]; }
+          });
           return {
             sold: Object.keys(sold).map(Number),
             held: Object.keys(held).map(Number)
           };
         }
+
         var soldFetchInFlight = false;
         var feedLoaded = false;
         function setStatusFailed() {
@@ -2729,7 +2688,7 @@
           retryBtn.hidden = false;
         }
         function refreshSold(force) {
-          if (!SHEET_CSV_URL) { return; } /* still initialising (first showView pass) */
+          if (!APPS_SCRIPT_URL) { return; } /* still initialising (first showView pass) */
           if (!window.fetch) {
             if (!feedLoaded) { applyData(SOLD_TICKETS, HELD_TICKETS); }
             setStatusFailed();
@@ -2739,11 +2698,9 @@
           soldFetchInFlight = true;
           liveStatus.textContent = "Checking the ticket sheet for the latest sold & held tickets…";
           retryBtn.hidden = true;
-          fetch(SHEET_CSV_URL, { cache: "no-store" }).then(function (res) {
-            if (!res.ok) { throw new Error("sheet fetch failed"); }
-            return res.text();
-          }).then(function (text) {
-            var data = parseFeed(text || "");
+          fetchPortalData().then(function (data) {
+            if (!data) { throw new Error("endpoint fetch failed"); }
+            data = ticketsFromData(data);
             feedLoaded = true;
             applyData(data.sold, data.held);
             var now = new Date();
@@ -3410,7 +3367,7 @@
         /* ---------- step 1: reserve & confirm the hold with the sheet ----------
            Reserve sends the pending booking to the ticket-logging
            Apps Script (fire-and-forget — see postToSheet) and then
-           confirms the hold by watching the published ticket feed
+           confirms the hold by watching the endpoint's ticket lists
            until the picked tickets show up there as Held (or Sold).
            Step 2 is revealed only once the feed shows the hold —
            if the write never appears in the feed, the buyer stays
@@ -3452,7 +3409,7 @@
           renderCapacity();
         }
         function logBooking(t, onPolling) {
-          /* Resolves true only when the published ticket feed shows
+          /* Resolves true only when the endpoint's ticket lists show
              every picked ticket as Held (or Sold) — i.e. the sheet
              itself confirms the booking was logged. With
              APPS_SCRIPT_URL emptied there is nothing to log or
@@ -3471,11 +3428,11 @@
             method: ""
           };
           return postToSheet(payload).then(function () {
-            return pollSheetFeed(SHEET_CSV_URL, function (text) {
-              var data = parseFeed(text);
+            return pollSheetFeed(function (data) {
+              var lists = ticketsFromData(data);
               var seen = {};
-              data.sold.forEach(function (n) { seen[n] = true; });
-              data.held.forEach(function (n) { seen[n] = true; });
+              lists.sold.forEach(function (n) { seen[n] = true; });
+              lists.held.forEach(function (n) { seen[n] = true; });
               return t.list.every(function (n) { return !!seen[n]; });
             }, 16, onPolling);
           });
@@ -3637,9 +3594,9 @@
         });
 
         /* ---------- bookings list + post-purchase confirmation ----------
-           Both read BOOKINGS_CSV_URL (see CONFIG): Name, Ticket
-           numbers, Status — names, numbers and status only, never a
-           phone number or contact detail.
+           Both read the bookings list in the endpoint's JSON (see
+           CONFIG): name, tickets, status — names, numbers and status
+           only, never a phone number or contact detail.
            - The bookings page (#bookings) prints every booking as a
              ticket stub with the buyer's name masked (maskName). It
              is reached from the confirmation view and from the small
@@ -3746,7 +3703,7 @@
           return String(name || "").split(/\s+/).map(maskWord).join(" ");
         }
 
-        /* ---------- the bookings feed ---------- */
+        /* ---------- the bookings list ---------- */
         function cleanFeedName(raw) {
           /* The feed's Name cell is the booking log's name field —
              "Ticket 1 — Nitu", or several ";" separated entries for a
@@ -3758,37 +3715,25 @@
           });
           return names.join(", ");
         }
-        function parseBookings(text) {
-          var parsed = parseCsv(text || "");
-          if (!parsed.length) { return []; }
-          var header = parsed[0];
-          var idx = {
-            name: emceeColIdx(header, ["name"], 0),
-            nums: emceeColIdx(header, ["ticket numbers", "ticket number", "tickets"], 1),
-            status: emceeColIdx(header, ["status"], 2)
-          };
-          var hasHeader = String(header[idx.name] || "").trim().toLowerCase() === "name"
-            || String(header[idx.status] || "").trim().toLowerCase() === "status";
+        function bookingsFromData(data) {
+          var list = (data && data.bookings) || [];
           var out = [];
-          for (var ri = hasHeader ? 1 : 0; ri < parsed.length; ri++) {
-            var r = parsed[ri];
-            var name = cleanFeedName(emceeCell(r, idx.name));
-            var m = emceeCell(r, idx.nums).match(/\d+/g);
+          list.forEach(function (b) {
+            if (!b || typeof b !== "object") { return; }
+            var name = cleanFeedName(b.name);
+            var rawTickets = Array.isArray(b.tickets)
+              ? b.tickets.join(",") : String(b.tickets == null ? "" : b.tickets);
+            var m = rawTickets.match(/\d+/g);
             var nums = m ? m.map(function (d) { return parseInt(d, 10); }) : [];
-            if (!name && !nums.length) { continue; }
-            out.push({ name: name, nums: nums, status: emceeCell(r, idx.status) });
-          }
+            if (!name && !nums.length) { return; }
+            out.push({ name: name, nums: nums, status: String(b.status == null ? "" : b.status).trim() });
+          });
           return out;
         }
         function fetchBookings() {
-          if (!BOOKINGS_CSV_URL || !window.fetch) { return Promise.resolve(null); }
-          var sep = BOOKINGS_CSV_URL.indexOf("?") === -1 ? "?" : "&";
-          return fetch(BOOKINGS_CSV_URL + sep + "cb=" + Date.now(), { cache: "no-store" }).then(function (res) {
-            if (!res.ok) { throw new Error("bookings fetch failed"); }
-            return res.text();
-          }).then(function (text) {
-            return parseBookings(text);
-          }).catch(function () { return null; });
+          return fetchPortalData().then(function (data) {
+            return data ? bookingsFromData(data) : null;
+          });
         }
 
         /* ---------- the bookings page ---------- */
@@ -3818,7 +3763,7 @@
         function loadBookings() {
           if (bookingsInFlight) { return; }
           bookingsList.innerHTML = "";
-          if (!BOOKINGS_CSV_URL) {
+          if (!APPS_SCRIPT_URL) {
             bookingsMsg.hidden = false;
             bookingsMsg.textContent = "The bookings list is not available yet — it will appear here once the committee publishes the bookings from the ticket sheet.";
             return;
@@ -3885,7 +3830,7 @@
         function loadWizardBookings() {
           if (bookingsInFlight) { return; }
           wizardList.innerHTML = "";
-          if (!BOOKINGS_CSV_URL) {
+          if (!APPS_SCRIPT_URL) {
             wizardMsg.hidden = false;
             wizardMsg.textContent = "The passenger list is not available yet — it will appear here once the committee publishes the bookings from the ticket sheet.";
             return;
@@ -4208,15 +4153,15 @@
 
         /* Sends the bail request to the same Apps Script the ticket
            Reserve uses (fire-and-forget — see postToSheet), then
-           confirms it by watching the published Bail requests feed
+           confirms it by watching the endpoint's bail rows
            until a row with this name and song shows up there.
            Resolves true only when the feed shows the request; with
            APPS_SCRIPT_URL emptied there is nothing to confirm
            against, so the log is skipped and the request flows on,
            exactly like logBooking. */
-        function bailInFeed(text, payload) {
+        function bailInFeed(data, payload) {
           var nameLc = payload.name.toLowerCase(), songLc = payload.song.toLowerCase();
-          var rows = parseCsv(text || "");
+          var rows = toRowArrays(data && data.bails);
           for (var i = 0; i < rows.length; i++) {
             var hasName = false, hasSong = false;
             for (var j = 0; j < rows[i].length; j++) {
@@ -4232,8 +4177,8 @@
           if (!APPS_SCRIPT_URL) { return Promise.resolve(true); }
           if (!window.fetch) { return Promise.resolve(false); }
           return postToSheet(payload).then(function () {
-            return pollSheetFeed(BAILS_CSV_URL, function (text) {
-              return bailInFeed(text, payload);
+            return pollSheetFeed(function (data) {
+              return bailInFeed(data, payload);
             }, 16, onPolling);
           });
         }
@@ -4331,12 +4276,10 @@
            and bails, marked type:"vote", landing in the sheet's
            "Votes" tab. A simple in-page guard locks the form after a
            successful vote, so one device casts one vote per session.
-           The tally reads the published Votes feed (VOTES_CSV_URL);
-           until that feed is connected — or whenever the fetch is
-           blocked, as Muse hosting blocks Google Sheets — the tally
+           The tally reads the votes rows in the endpoint's JSON;
+           whenever the endpoint can't be reached the tally
            says so plainly and shows no numbers at all, rather than
            numbers that might be wrong. */
-        var VOTES_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSXeTU81q2D1VhBwVfKZw_lr9qs-XXRJFmuKbJYp2f9_zVlZNguAH3ISf35ISUdKCwwJAeepZgaMmMt/pub?gid=605776703&single=true&output=csv";
 
         /* ----- slideshow ----- */
         var edSlides = document.querySelectorAll(".ed-slide"),
@@ -4564,7 +4507,7 @@
 
         /* Sends the vote to the same Apps Script, type:"vote"
            (fire-and-forget — see postToSheet), then confirms it via
-           the published Votes feed: the nominee's tally is read
+           the endpoint's votes rows: the nominee's tally is read
            BEFORE the vote is sent, and the vote counts as logged
            only when the feed shows that tally risen. (If the
            pre-read fails, the first poll after sending sets the
@@ -4575,29 +4518,26 @@
         function logVote(payload, onPolling) {
           if (!APPS_SCRIPT_URL) { return Promise.resolve(true); }
           if (!window.fetch) { return Promise.resolve(false); }
-          function nomineeCount(text) {
-            var rows = parseTally(text || "");
+          function nomineeCount(data) {
+            var rows = parseTallyRows(toRowArrays(data && data.votes));
             for (var i = 0; i < rows.length; i++) {
               if (rows[i].name.toLowerCase() === payload.nominee.toLowerCase()) { return rows[i].count; }
             }
             return 0;
           }
           function readNomineeCount() {
-            if (!VOTES_CSV_URL) { return Promise.resolve(null); }
-            return fetch(VOTES_CSV_URL + "&cb=" + Date.now(), { cache: "no-store" }).then(function (res) {
-              if (!res.ok) { throw new Error("votes fetch failed"); }
-              return res.text();
-            }).then(function (text) {
-              return nomineeCount(text);
-            }).catch(function () { return null; });
+            if (!APPS_SCRIPT_URL) { return Promise.resolve(null); }
+            return fetchPortalData().then(function (data) {
+              return data ? nomineeCount(data) : null;
+            });
           }
           return readNomineeCount().then(function (base) {
             return postToSheet(payload).then(function () {
               var baseKnown = base !== null;
               var baseCount = baseKnown ? base : 0;
               var seenCount = null;
-              return pollSheetFeed(VOTES_CSV_URL, function (text) {
-                var c = nomineeCount(text);
+              return pollSheetFeed(function (data) {
+                var c = nomineeCount(data);
                 if (baseKnown) { return c > baseCount; }
                 if (seenCount === null) { seenCount = c; return false; }
                 return c > seenCount;
@@ -4650,8 +4590,8 @@
           });
         });
 
-        /* ----- best dressed: live tally from the published Votes feed -----
-           The published Votes feed has the header row
+        /* ----- best dressed: live tally from the endpoint's votes rows -----
+           The votes rows have the header row
            "Timestamp,Nominee,Voter,Contact" with one row per vote, so
            the Nominee column is found from the header and each data
            row counts as one vote for that nominee. A pre-counted
@@ -4659,9 +4599,9 @@
            Anything unreadable is treated as no data. */
         var tallyMsg = document.getElementById("tally-msg"),
             tallyList = document.getElementById("tally-list");
-        function parseTally(text) {
+        function parseTallyRows(parsed) {
           var counts = {};
-          var parsed = parseCsv(text || "");
+          parsed = parsed || [];
           var nameIdx = 0, countIdx = 1, startRow = 0;
           if (parsed.length) {
             var header = parsed[0].map(function (h) { return String(h || "").trim().toLowerCase(); });
@@ -4685,8 +4625,8 @@
         }
         function refreshTally() {
           tallyList.innerHTML = "";
-          if (!VOTES_CSV_URL) {
-            tallyMsg.textContent = "The live tally isn't connected yet — votes are still being recorded in the committee's sheet, and the tally will appear here once the Votes feed is published. No numbers are shown rather than risk showing the wrong ones.";
+          if (!APPS_SCRIPT_URL) {
+            tallyMsg.textContent = "The live tally isn't connected yet — votes are still being recorded in the committee's sheet, and the tally will appear here once the votes feed is connected. No numbers are shown rather than risk showing the wrong ones.";
             return;
           }
           if (!window.fetch) {
@@ -4694,11 +4634,9 @@
             return;
           }
           tallyMsg.textContent = "Loading the latest votes…";
-          fetch(VOTES_CSV_URL, { cache: "no-store" }).then(function (res) {
-            if (!res.ok) { throw new Error("votes fetch failed"); }
-            return res.text();
-          }).then(function (text) {
-            var allRows = parseTally(text);
+          fetchPortalData().then(function (data) {
+            if (!data) { throw new Error("endpoint fetch failed"); }
+            var allRows = parseTallyRows(toRowArrays(data.votes));
             var rows = allRows.slice(0, 8);
             if (!rows.length) {
               tallyMsg.textContent = "No votes counted yet — be the first to vote tonight!";
@@ -4720,8 +4658,8 @@
 
         /* ---------- bail visibility: settings feed + operator switch ----------
            The bail banner on Home is HIDDEN by default. It only shows
-           when the Settings feed (SETTINGS_CSV_URL) says bail_visible
-           is true — an unreachable feed, an absent flag or a false
+           when the endpoint's settings say bail_visible
+           is true — an unreachable endpoint, an absent flag or a false
            flag all keep it hidden, and the bail page then shows its
            "opens on the night" panel instead of the form. The operator
            flips the flags from the Operator page: the toggles there
@@ -4739,17 +4677,10 @@
         var bailWasDone = false; /* bail "done" panel was showing when the gate last closed */
         var settingsInFlight = false;
 
-        function parseSettingFlag(text, key) {
-          var rows = parseCsv(text || "");
-          for (var i = 0; i < rows.length; i++) {
-            if (String(rows[i][0] || "").trim().toLowerCase() === key) {
-              var v = String(rows[i][1] || "").trim().toLowerCase();
-              return v === "true" || v === "1" || v === "yes";
-            }
-          }
-          return false;
+        function settingFlag(data, key) {
+          return !!(data && data.settings && data.settings[key] === true);
         }
-        function parseSettings(text) { return parseSettingFlag(text, "bail_visible"); }
+
 
         function applyBailGate() {
           var banner = document.getElementById("bail-banner");
@@ -4799,15 +4730,13 @@
         }
 
         function loadSettings() {
-          if (!SETTINGS_CSV_URL || !window.fetch || settingsInFlight) { applyBailGate(); applyEventDayGate(); applyFeedbackGate(); return; }
+          if (!APPS_SCRIPT_URL || !window.fetch || settingsInFlight) { applyBailGate(); applyEventDayGate(); applyFeedbackGate(); return; }
           settingsInFlight = true;
-          fetch(SETTINGS_CSV_URL, { cache: "no-store" }).then(function (res) {
-            if (!res.ok) { throw new Error("settings fetch failed"); }
-            return res.text();
-          }).then(function (text) {
-            bailVisible = parseSettingFlag(text, "bail_visible");
-            eventDayLive = parseSettingFlag(text, "event_day_live");
-            feedbackLive = parseSettingFlag(text, "feedback_live");
+          fetchPortalData().then(function (data) {
+            if (!data) { throw new Error("endpoint fetch failed"); }
+            bailVisible = settingFlag(data, "bail_visible");
+            eventDayLive = settingFlag(data, "event_day_live");
+            feedbackLive = settingFlag(data, "feedback_live");
           }).catch(function () {
             /* feed unreachable → keep the last known state (hidden until first proven true) */
           }).then(function () {
@@ -4845,10 +4774,10 @@
         }
         /* Sends a setting change to the same Apps Script
            (fire-and-forget — see postToSheet), then confirms it by
-           watching the published Settings feed until the flag shows
-           the new value there. Resolves true only when the feed
+           watching the endpoint's settings until the flag shows
+           the new value there. Resolves true only when the endpoint
            itself shows the change — the Home page gates read that
-           same feed, so a confirmed save is a save every visitor
+           same endpoint, so a confirmed save is a save every visitor
            will see. (This used to trust the script's {"ok":true}
            reply, which some networks drop on its way back even
            though the setting was saved — the operator was told the
@@ -4857,8 +4786,8 @@
           if (!APPS_SCRIPT_URL) { return Promise.resolve(false); }
           if (!window.fetch) { return Promise.resolve(false); }
           return postToSheet({ type: "setting", key: key, value: value }).then(function () {
-            return pollSheetFeed(SETTINGS_CSV_URL, function (text) {
-              return parseSettingFlag(text, key) === value;
+            return pollSheetFeed(function (data) {
+              return settingFlag(data, key) === value;
             }, 16, onPolling);
           });
         }
@@ -4949,9 +4878,9 @@
 
         /* ---------- emcee page: running order + bail queue ----------
            The Emcee page (#emcee, reached only from the Operator
-           page) reads two published sheet feeds:
+           page) reads two sections of the endpoint's JSON:
            - the running order from the "Programme" tab
-             (PROGRAMME_CSV_URL; columns Order, Time, Act, Performer,
+             (programme rows; columns Order, Time, Act, Performer,
              Song, Notes), shown in Order order. Tapping an act marks
              it current (highlighted, acts before it dimmed); the big
              Next button advances the highlight to the following act.
@@ -4959,12 +4888,12 @@
              only, and a refresh keeps it where it was (matched by
              position in the list).
            - the bail queue from the "Bail requests" tab
-             (BAILS_CSV_URL; columns Timestamp, Name, Amount, Song
+             (bail rows; columns Timestamp, Name, Amount, Song
              requested, People asked to dance, Event, Contact,
              Status), shown in the order the rows appear in the sheet
              — the order the requests were submitted.
-           Both feeds fail closed, exactly like the tally: an empty
-           URL, an unreachable feed or an unreadable one shows a
+           Both fail closed, exactly like the tally: an unreachable
+           endpoint or an unreadable reply shows a
            plain "not available yet" message and no data at all,
            rather than anything that might be wrong. Column positions
            are found from each feed's header row (with sensible
@@ -4997,8 +4926,8 @@
           return idx >= 0 && idx < row.length ? String(row[idx] || "").trim() : "";
         }
 
-        function parseProgramme(text) {
-          var parsed = parseCsv(text || "");
+        function parseProgrammeRows(parsed) {
+          parsed = parsed || [];
           if (!parsed.length) { return []; }
           var header = parsed[0];
           var idx = {
@@ -5080,7 +5009,7 @@
           emceeProgList.innerHTML = "";
           emceeNextBtn.disabled = true;
           emceeProgStatus.textContent = "";
-          if (!PROGRAMME_CSV_URL) {
+          if (!APPS_SCRIPT_URL) {
             emceeActs = [];
             emceeProgLoaded = false;
             emceeProgMsg.hidden = false;
@@ -5096,11 +5025,9 @@
           emceeProgInFlight = true;
           emceeProgMsg.hidden = false;
           emceeProgMsg.textContent = "Loading the programme…";
-          fetch(PROGRAMME_CSV_URL, { cache: "no-store" }).then(function (res) {
-            if (!res.ok) { throw new Error("programme fetch failed"); }
-            return res.text();
-          }).then(function (text) {
-            emceeActs = parseProgramme(text);
+          fetchPortalData().then(function (data) {
+            if (!data) { throw new Error("endpoint fetch failed"); }
+            emceeActs = parseProgrammeRows(toRowArrays(data.programme));
             emceeProgLoaded = true;
             if (emceeCurrent >= emceeActs.length) { emceeCurrent = emceeActs.length - 1; }
             if (!emceeActs.length) {
@@ -5123,8 +5050,8 @@
           }).then(function () { emceeProgInFlight = false; });
         }
 
-        function parseBails(text) {
-          var parsed = parseCsv(text || "");
+        function parseBailsRows(parsed) {
+          parsed = parsed || [];
           if (!parsed.length) { return []; }
           var header = parsed[0];
           var idx = {
@@ -5187,7 +5114,7 @@
         function loadBails() {
           if (emceeBailInFlight) { return; }
           emceeBailList.innerHTML = "";
-          if (!BAILS_CSV_URL) {
+          if (!APPS_SCRIPT_URL) {
             emceeBailLoaded = false;
             emceeBailMsg.hidden = false;
             emceeBailMsg.textContent = "The bail queue is not available yet — it will appear here once the committee publishes the bail requests from the ticket sheet.";
@@ -5201,12 +5128,10 @@
           emceeBailInFlight = true;
           emceeBailMsg.hidden = false;
           emceeBailMsg.textContent = "Loading the bail queue…";
-          fetch(BAILS_CSV_URL, { cache: "no-store" }).then(function (res) {
-            if (!res.ok) { throw new Error("bails fetch failed"); }
-            return res.text();
-          }).then(function (text) {
+          fetchPortalData().then(function (data) {
+            if (!data) { throw new Error("endpoint fetch failed"); }
             emceeBailLoaded = true;
-            renderBails(parseBails(text));
+            renderBails(parseBailsRows(toRowArrays(data.bails)));
           }).catch(function () {
             emceeBailLoaded = false;
             emceeBailList.innerHTML = "";
