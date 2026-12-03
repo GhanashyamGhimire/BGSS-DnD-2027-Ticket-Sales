@@ -3251,6 +3251,31 @@
             }, 16, onPolling);
           });
         }
+        /* Step 2's payment reference goes to the sheet separately:
+           Reserve above logs the booking row with paymentRef still
+           blank, because the buyer only pays — and only receives a
+           PayNow reference — here in Step 2. When they submit, this
+           posts the reference on its own (type "paymentRef"); the
+           script finds the Pending row Reserve created for these
+           tickets + contact and fills its PayNow reference column
+           (and the payment method). Fire-and-forget via postToSheet,
+           like every sheet write: the endpoint's bookings feed
+           carries names, tickets and status only — never the
+           reference — so there is no feed value to poll for, and
+           the submit must not wait on the network anyway (WhatsApp
+           opens inside the same tap). If this one post is lost, the
+           reference still reaches the committee in the WhatsApp
+           message below, exactly as it did before. */
+        function logPaymentRef(t, ref) {
+          if (!APPS_SCRIPT_URL || !window.fetch) { return; }
+          postToSheet({
+            type: "paymentRef",
+            contact: buyerContact(),
+            tickets: t.list,
+            paymentRef: ref,
+            method: "PayNow"
+          });
+        }
         function revealStep2() {
           step2Panel.hidden = false;
           updateBarBtn();
@@ -3370,6 +3395,11 @@
             return;
           }
           err2El.classList.remove("show");
+          /* Plot the reference the buyer just typed into the sheet
+             (see logPaymentRef) — until now it only ever went into
+             the WhatsApp message, so the sheet's PayNow reference
+             column stayed blank on every booking. */
+          logPaymentRef(t, ref);
           var lines = [
             "Hello BGSS! I'd like to book tickets for the Annual Dinner & Dance — Y2K Bollywood (Sunday 10 January 2027, 5–10pm).",
             "",
