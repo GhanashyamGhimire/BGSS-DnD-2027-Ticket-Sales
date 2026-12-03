@@ -1591,6 +1591,12 @@
 
       <a class="sale-pill" href="#pick"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.6 2.6 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.6 2.6 0 0 0 0-5z"/><path d="M13.5 6.5v2M13.5 11v2M13.5 15.5v2" stroke-dasharray="1.5 2.6"/></svg> Get your ticket</a>
       <p class="sale-note">Ticket sales open in December — tap above when you're ready.</p>
+
+      <div class="capacity" id="capacity-box" style="margin-top:26px;">
+        <div class="cap-main" id="cap-main"><strong id="cap-remaining">50</strong> tickets still available</div>
+        <div class="cap-sub" id="cap-sub">50 tickets in total — 0 sold so far</div>
+        <div class="cap-track" aria-hidden="true"><div class="cap-fill" id="cap-fill"></div></div>
+      </div>
     </header>
 
     <!-- ================= BEST DRESSED (event day only) =================
@@ -1773,11 +1779,6 @@
         <div class="marquee-rule" aria-hidden="true">✦ ✦ ✦</div>
         <h2 id="tickets-h">Your <span class="accent">Tickets</span></h2>
         <p>Reserve your chosen tickets in Step 1 below, then pay in Step 2 and send us your booking on WhatsApp. Every ticket includes the full evening: buffet dinner, performances and the dance floor.</p>
-      </div>
-      <div class="capacity" id="capacity-box">
-        <div class="cap-main" id="cap-main"><strong id="cap-remaining">50</strong> tickets still available</div>
-        <div class="cap-sub" id="cap-sub">50 tickets in total — 0 sold so far</div>
-        <div class="cap-track" aria-hidden="true"><div class="cap-fill" id="cap-fill"></div></div>
       </div>
     </section>
 
@@ -2410,7 +2411,7 @@
                         : view === "wizard"
                           ? "Platform 9¾ — BGSS Annual Dinner & Dance 2027"
                           : homeTitle;
-          if (view === "pick" || view === "pay") refreshSold();
+          if (view === "home" || view === "pick" || view === "pay") refreshSold();
           if (view === "pay") renderSelection();
           if (view === "home" || view === "bail" || view === "operator") loadSettings();
           if (view === "emcee" && emceeReady) loadEmcee();
