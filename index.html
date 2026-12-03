@@ -3215,8 +3215,8 @@
            tickets, the name or the contact —
            resets the confirmed state (resetReservation), so the next
            Reserve tap logs the updated booking instead of silently
-           reusing the old hold. The sheet row from an earlier hold stays
-           as a Pending row for the treasurer to cancel; the script also
+           reusing the old hold. The sheet rows from an earlier hold stay
+           as Pending rows for the treasurer to cancel; the script also
            dedupes an identical re-log for the same contact. */
         var step1Panel = document.getElementById("step1"),
             step2Panel = document.getElementById("step2"),
@@ -3248,20 +3248,40 @@
              itself confirms the booking was logged. With
              APPS_SCRIPT_URL emptied there is nothing to log or
              confirm against, so the log is skipped and the booking
-             flows on, as documented at the CONFIG block. */
+             flows on, as documented at the CONFIG block.
+             The booking is logged as ONE POST PER TICKET, so every
+             ticket lands in the sheet as its OWN row — a single
+             ticket number in its Tickets cell, that ticket's name in
+             its Name field ("Ticket 4 — Kate"), $40 as its Total.
+             It used to go as one POST for the whole pick, and the
+             script wrote the numbers into a single cell as "4, 5";
+             that combined cell is what defeated this confirmation —
+             the hold sat in the sheet, yet the numbers never came
+             back through the endpoint in a form the poll below could
+             match for BOTH tickets, so a two-ticket buyer waited out
+             the whole poll on "couldn't confirm" while single-ticket
+             buyers sailed through. Separate rows keep every ticket
+             individually visible end to end — sheet, feed and poll
+             all deal in one number at a time — and the treasurer
+             issues and cancels per ticket too. A retry re-sends
+             every ticket; the script dedupes an identical re-log
+             for the same contact, so no ticket is double-rowed. */
           if (!APPS_SCRIPT_URL) { return Promise.resolve(true); }
           if (!window.fetch) { return Promise.resolve(false); }
-          var payload = {
-            name: namesWithTickets(),
-            contact: buyerContact(),
-            tickets: t.list,
-            standard: t.s,
-            special: t.p,
-            total: t.total,
-            paymentRef: "",
-            method: ""
-          };
-          return postToSheet(payload).then(function () {
+          var contact = buyerContact();
+          var posts = t.list.map(function (n) {
+            return postToSheet({
+              name: "Ticket " + n + " — " + pickerName(pickerStates[n]),
+              contact: contact,
+              tickets: [n],
+              standard: 1,
+              special: 0,
+              total: PRICE_STD,
+              paymentRef: "",
+              method: ""
+            });
+          });
+          return Promise.all(posts).then(function () {
             return pollSheetFeed(function (data) {
               var lists = ticketsFromData(data);
               var seen = {};
@@ -3275,25 +3295,31 @@
            Reserve above logs the booking row with paymentRef still
            blank, because the buyer only pays — and only receives a
            PayNow reference — here in Step 2. When they submit, this
-           posts the reference on its own (type "paymentRef"); the
-           script finds the Pending row Reserve created for these
-           tickets + contact and fills its PayNow reference column
-           (and the payment method). Fire-and-forget via postToSheet,
+           posts the reference on its own (type "paymentRef").
+           Reserve logs one row per ticket, so this posts once per
+           ticket too, each with a single-ticket list; the script
+           finds that ticket's Pending row for this contact and
+           fills its PayNow reference column (and the payment
+           method), so every row of a multi-ticket booking carries
+           the reference. Fire-and-forget via postToSheet,
            like every sheet write: the endpoint's bookings feed
            carries names, tickets and status only — never the
            reference — so there is no feed value to poll for, and
            the submit must not wait on the network anyway (WhatsApp
-           opens inside the same tap). If this one post is lost, the
-           reference still reaches the committee in the WhatsApp
-           message below, exactly as it did before. */
+           opens inside the same tap). If one of these posts is
+           lost, the reference still reaches the committee in the
+           WhatsApp message below, exactly as it did before. */
         function logPaymentRef(t, ref) {
           if (!APPS_SCRIPT_URL || !window.fetch) { return; }
-          postToSheet({
-            type: "paymentRef",
-            contact: buyerContact(),
-            tickets: t.list,
-            paymentRef: ref,
-            method: "PayNow"
+          var contact = buyerContact();
+          t.list.forEach(function (n) {
+            postToSheet({
+              type: "paymentRef",
+              contact: contact,
+              tickets: [n],
+              paymentRef: ref,
+              method: "PayNow"
+            });
           });
         }
         function revealStep2() {
