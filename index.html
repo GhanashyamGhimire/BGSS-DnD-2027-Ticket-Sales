@@ -8,27 +8,27 @@
     <title>BGSS Annual Dinner &amp; Dance 2027 — Y2K Bollywood</title>
     <meta
       name="description"
-      content="Sunday 10 January 2027, 5–10pm at Kamachi Mess, 1 Dickson Road. Tickets $45 — buffet dinner, dance performances, bails."
+      content="Sunday 10 January 2027, 5–10pm at Kamachi Mess, 1 Dickson Road. Tickets $40 — buffet dinner, dance performances, bails."
     />
     <meta property="og:title" content="BGSS Annual Dinner &amp; Dance 2027" />
     <meta
       property="og:description"
-      content="Sunday 10 January 2027, 5–10pm at Kamachi Mess, 1 Dickson Road. Tickets $45 — buffet dinner, dance performances, bails."
+      content="Sunday 10 January 2027, 5–10pm at Kamachi Mess, 1 Dickson Road. Tickets $40 — buffet dinner, dance performances, bails."
     />
     <meta property="og:url" content="https://ghanashyamghimire.github.io/BGSS-DnD-2027-Ticket-Sales/" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://ghanashyamghimire.github.io/BGSS-DnD-2027-Ticket-Sales/preview.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="BGSS Annual Dinner &amp; Dance 2027 — Sunday 10 January 2027, 5–10pm, Kamachi Mess, 1 Dickson Road. Tickets $45." />
+    <meta property="og:image:alt" content="BGSS Annual Dinner &amp; Dance 2027 — Sunday 10 January 2027, 5–10pm, Kamachi Mess, 1 Dickson Road. Tickets $40." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="BGSS Annual Dinner &amp; Dance 2027" />
     <meta
       name="twitter:description"
-      content="Sunday 10 January 2027, 5–10pm at Kamachi Mess, 1 Dickson Road. Tickets $45 — buffet dinner, dance performances, bails."
+      content="Sunday 10 January 2027, 5–10pm at Kamachi Mess, 1 Dickson Road. Tickets $40 — buffet dinner, dance performances, bails."
     />
     <meta name="twitter:image" content="https://ghanashyamghimire.github.io/BGSS-DnD-2027-Ticket-Sales/preview.jpg" />
-    <meta name="twitter:image:alt" content="BGSS Annual Dinner &amp; Dance 2027 — Sunday 10 January 2027, 5–10pm, Kamachi Mess, 1 Dickson Road. Tickets $45." />
+    <meta name="twitter:image:alt" content="BGSS Annual Dinner &amp; Dance 2027 — Sunday 10 January 2027, 5–10pm, Kamachi Mess, 1 Dickson Road. Tickets $40." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -1322,7 +1322,7 @@
       .stub-name { margin: 5px 0 4px; font-size: 1.12rem; font-weight: 700; color: #fff7fb; }
       /* The stub prints the same ticket the buyer saw on the ticket
          card: its title ("Dinner & Dance Ticket"), what the night
-         includes, and the $45 price — so the ticket on the card is
+         includes, and the $40 price — so the ticket on the card is
          the ticket they get. */
       .stub-type {
         font-family: "Yatra One", cursive; font-weight: 400;
@@ -1748,9 +1748,9 @@
         <span id="live-status">Checking the ticket sheet for the latest sold &amp; held tickets…</span>
         <button class="retry-btn" type="button" id="retry-btn" hidden>Retry</button>
       </div>
-      <article class="ticket-compact" aria-label="Dinner and Dance Ticket — $45 per person. Includes buffet dinner, dance performances and bails.">
+      <article class="ticket-compact" aria-label="Dinner and Dance Ticket — $40 per person. Includes buffet dinner, dance performances and bails.">
         <h3>Dinner &amp; Dance Ticket</h3>
-        <div class="price">$45 <small>per person</small></div>
+        <div class="price">$40 <small>per person</small></div>
         <p class="includes">Buffet dinner · Dance performances · Bails</p>
       </article>
       <div class="pick-grid" id="pick-grid" role="group" aria-label="Tickets 1 to 50"></div>
@@ -2663,7 +2663,7 @@
         updatePickSummary();
 
         /* ---------- booking form ---------- */
-        var PRICE_STD = 45;
+        var PRICE_STD = 40;
         /* BGSS member picker data — masked phone tails ONLY (last 3
            digits). No full phone number is held anywhere in this page.
            Each member's k list holds search-only keys (given name,
@@ -3119,8 +3119,8 @@
           update();
         }
 
-        /* One ticket type only: every picked ticket is $45, so the
-           total is simply $45 times the number of tickets picked.
+        /* One ticket type only: every picked ticket is $40, so the
+           total is simply $40 times the number of tickets picked.
            The returned shape keeps s/p for the sheet payload — p is
            always 0 now that there is only the one ticket type. */
         function update() {
@@ -3131,11 +3131,11 @@
           var total = n * PRICE_STD;
           selSummary.textContent = n === 0
             ? ""
-            : n + (n === 1 ? " ticket" : " tickets") + " chosen: " + list.map(function (x) { return "No. " + x; }).join(", ") + " — " + n + " × $45 = " + money(total);
+            : n + (n === 1 ? " ticket" : " tickets") + " chosen: " + list.map(function (x) { return "No. " + x; }).join(", ") + " — " + n + " × $40 = " + money(total);
           totalEl.textContent = money(total);
           if (barTotalEl) barTotalEl.textContent = money(total);
           if (payTotalEl) payTotalEl.textContent = money(total);
-          breakEl.textContent = n === 0 ? "No tickets yet" : n + (n === 1 ? " ticket" : " tickets") + " × $45";
+          breakEl.textContent = n === 0 ? "No tickets yet" : n + (n === 1 ? " ticket" : " tickets") + " × $40";
           return { list: list, s: s, p: p, total: total };
         }
 
@@ -3369,7 +3369,7 @@
             "Name: " + name,
             "Contact: " + contact,
             "Tickets: " + namesWithTickets(),
-            "Dinner & Dance tickets ($45): " + t.s
+            "Dinner & Dance tickets ($40): " + t.s
           ];
           lines.push("Total paid (PayNow): " + money(t.total));
           lines.push("Payment reference: " + ref);
@@ -3466,7 +3466,7 @@
             + "<p class=\"stub-num\">" + escHtml(numLabel) + "</p>"
             + "<p class=\"stub-name\">" + escHtml(name) + "</p>"
             + "<p class=\"stub-includes\">Buffet dinner · Dance performances · Bails</p>"
-            + "<div class=\"stub-foot\"><span class=\"stub-price\">$45</span>"
+            + "<div class=\"stub-foot\"><span class=\"stub-price\">$40</span>"
             + "<span class=\"stub-pill" + pill + "\">" + escHtml(statusLabel(statusRaw)) + "</span></div>"
             + "</article>";
         }
