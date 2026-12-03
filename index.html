@@ -3263,33 +3263,72 @@
              buyers sailed through. Separate rows keep every ticket
              individually visible end to end — sheet, feed and poll
              all deal in one number at a time — and the treasurer
-             issues and cancels per ticket too. A retry re-sends
-             every ticket; the script dedupes an identical re-log
-             for the same contact, so no ticket is double-rowed. */
+             issues and cancels per ticket too.
+             The per-ticket POSTs are sent STRICTLY ONE AT A TIME:
+             a ticket's POST is sent, the feed is polled until THAT
+             ticket shows as Held (or Sold), and only then is the
+             next ticket's POST sent. They used to be fired all at
+             once (Promise.all), and simultaneous executions of the
+             same Apps Script web app race each other on the sheet —
+             in practice only ONE of the rows landed, so the poll,
+             which waits for EVERY picked ticket, could never see
+             the missing ticket and the buyer sat on "Checking the
+             ticket sheet for your hold…" until the poll gave up.
+             If a ticket's row hasn't shown after the first poll
+             round, its POST is sent once more before moving on —
+             the script dedupes an identical re-log for the same
+             contact, so a re-send can't double-row a ticket whose
+             first POST did land but was slow to show in the feed. */
           if (!APPS_SCRIPT_URL) { return Promise.resolve(true); }
           if (!window.fetch) { return Promise.resolve(false); }
           var contact = buyerContact();
-          var posts = t.list.map(function (n) {
-            return postToSheet({
-              name: "Ticket " + n + " — " + pickerName(pickerStates[n]),
-              contact: contact,
-              tickets: [n],
-              standard: 1,
-              special: 0,
-              total: PRICE_STD,
-              paymentRef: "",
-              method: ""
+          var payloads = t.list.map(function (n) {
+            return {
+              n: n,
+              body: {
+                name: "Ticket " + n + " — " + pickerName(pickerStates[n]),
+                contact: contact,
+                tickets: [n],
+                standard: 1,
+                special: 0,
+                total: PRICE_STD,
+                paymentRef: "",
+                method: ""
+              }
+            };
+          });
+          function ticketSeen(data, n) {
+            var lists = ticketsFromData(data);
+            return lists.sold.indexOf(n) !== -1 || lists.held.indexOf(n) !== -1;
+          }
+          function confirmTicket(n, attempts) {
+            return pollSheetFeed(function (data) { return ticketSeen(data, n); }, attempts, onPolling);
+          }
+          function sendTicket(p) {
+            return postToSheet(p.body).then(function () {
+              return confirmTicket(p.n, 5);
+            }).then(function (ok) {
+              if (ok) { return true; }
+              /* The row didn't show — send this ticket once more
+                 and give the feed a longer round to show it. */
+              return postToSheet(p.body).then(function () {
+                return confirmTicket(p.n, 10);
+              });
+            });
+          }
+          function settlePause() {
+            return new Promise(function (resolve) { setTimeout(resolve, 1000); });
+          }
+          var chain = Promise.resolve(true);
+          payloads.forEach(function (p, i) {
+            chain = chain.then(function (allOk) {
+              var step = i === 0 ? Promise.resolve() : settlePause();
+              return step.then(function () { return sendTicket(p); }).then(function (ok) {
+                return allOk && ok;
+              });
             });
           });
-          return Promise.all(posts).then(function () {
-            return pollSheetFeed(function (data) {
-              var lists = ticketsFromData(data);
-              var seen = {};
-              lists.sold.forEach(function (n) { seen[n] = true; });
-              lists.held.forEach(function (n) { seen[n] = true; });
-              return t.list.every(function (n) { return !!seen[n]; });
-            }, 16, onPolling);
-          });
+          return chain;
         }
         /* Step 2's payment reference goes to the sheet separately:
            Reserve above logs the booking row with paymentRef still
@@ -3308,17 +3347,30 @@
            the submit must not wait on the network anyway (WhatsApp
            opens inside the same tap). If one of these posts is
            lost, the reference still reaches the committee in the
-           WhatsApp message below, exactly as it did before. */
+           WhatsApp message below, exactly as it did before.
+           The posts are chained one at a time (with a short pause
+           between them), never fired all at once: simultaneous
+           executions of the same Apps Script race each other, which
+           is how multi-ticket Reserve POSTs lost rows — the same
+           burst here could drop the reference from all but one of
+           a multi-ticket booking's rows. */
         function logPaymentRef(t, ref) {
           if (!APPS_SCRIPT_URL || !window.fetch) { return; }
           var contact = buyerContact();
-          t.list.forEach(function (n) {
-            postToSheet({
-              type: "paymentRef",
-              contact: contact,
-              tickets: [n],
-              paymentRef: ref,
-              method: "PayNow"
+          var chain = Promise.resolve();
+          t.list.forEach(function (n, i) {
+            chain = chain.then(function () {
+              return postToSheet({
+                type: "paymentRef",
+                contact: contact,
+                tickets: [n],
+                paymentRef: ref,
+                method: "PayNow"
+              });
+            }).then(function () {
+              if (i < t.list.length - 1) {
+                return new Promise(function (resolve) { setTimeout(resolve, 800); });
+              }
             });
           });
         }
