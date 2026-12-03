@@ -2423,7 +2423,13 @@
           window.scrollTo(0, 0);
         }
         window.addEventListener("hashchange", showView);
-        showView();
+        /* The first showView() runs at the very end of this script
+           (see the bottom), once every block below has captured its
+           elements and set its ready flag. It used to run here, and
+           its refreshSold() call wrote to the picker's live-status
+           line before that element was captured further down — the
+           throw stopped the whole script, so the countdown (and
+           everything after it) never started. */
 
         /* ---------- countdown ---------- */
         var target = new Date("2027-01-10T17:00:00+08:00").getTime();
@@ -2550,8 +2556,8 @@
         var soldFetchInFlight = false;
         var feedLoaded = false;
         function setStatusFailed() {
-          liveStatus.textContent = "Could not reach the ticket sheet — showing last known sold list";
-          retryBtn.hidden = false;
+          if (liveStatus) { liveStatus.textContent = "Could not reach the ticket sheet — showing last known sold list"; }
+          if (retryBtn) { retryBtn.hidden = false; }
         }
         function refreshSold(force) {
           if (!APPS_SCRIPT_URL) { return; } /* still initialising (first showView pass) */
@@ -2562,16 +2568,16 @@
           }
           if (soldFetchInFlight && !force) { return; }
           soldFetchInFlight = true;
-          liveStatus.textContent = "Checking the ticket sheet for the latest sold & held tickets…";
-          retryBtn.hidden = true;
+          if (liveStatus) { liveStatus.textContent = "Checking the ticket sheet for the latest sold & held tickets…"; }
+          if (retryBtn) { retryBtn.hidden = true; }
           fetchPortalData().then(function (data) {
             if (!data) { throw new Error("endpoint fetch failed"); }
             data = ticketsFromData(data);
             feedLoaded = true;
             applyData(data.sold, data.held);
             var now = new Date();
-            liveStatus.innerHTML = "<strong>Live</strong> — updated " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ", " + soldCount() + " sold, " + heldCount() + " held";
-            retryBtn.hidden = true;
+            if (liveStatus) { liveStatus.innerHTML = "<strong>Live</strong> — updated " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ", " + soldCount() + " sold, " + heldCount() + " held"; }
+            if (retryBtn) { retryBtn.hidden = true; }
           }).catch(function () {
             if (!feedLoaded) { applyData(SOLD_TICKETS, HELD_TICKETS); }
             setStatusFailed();
@@ -4940,6 +4946,14 @@
             if (logoCount >= 3) { logoCount = 0; openOperator(); }
           });
         }
+
+        /* First render: show whichever view the URL names. This runs
+           last on purpose — every block above has captured its
+           elements and set its ready flag by now, so the loaders
+           showView() calls into (refreshSold, loadSettings, the
+           bookings/emcee loaders, the gates) all work on this first
+           pass, and the countdown above has already started. */
+        showView();
 
       })();
     </script>
