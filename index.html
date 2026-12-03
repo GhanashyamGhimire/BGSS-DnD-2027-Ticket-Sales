@@ -1590,13 +1590,6 @@
       </div>
 
       <a class="sale-pill" href="#pick"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.6 2.6 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.6 2.6 0 0 0 0-5z"/><path d="M13.5 6.5v2M13.5 11v2M13.5 15.5v2" stroke-dasharray="1.5 2.6"/></svg> Get your ticket</a>
-      <p class="sale-note">Ticket sales open in December — tap above when you're ready.</p>
-
-      <div class="capacity" id="capacity-box" style="margin-top:26px;">
-        <div class="cap-main" id="cap-main"><strong id="cap-remaining">50</strong> tickets still available</div>
-        <div class="cap-sub" id="cap-sub">50 tickets in total — 0 sold so far</div>
-        <div class="cap-track" aria-hidden="true"><div class="cap-fill" id="cap-fill"></div></div>
-      </div>
     </header>
 
     <!-- ================= BEST DRESSED (event day only) =================
@@ -1727,6 +1720,15 @@
         <h2 id="fb-h">Tell us how it <span class="accent">went</span></h2>
         <p>Thank you for making the night what it was! A minute of your thoughts — what you loved, what we should do differently — helps us plan next year's D&amp;D.</p>
         <a class="sale-pill gold" href="https://docs.google.com/forms/d/e/1FAIpQLSdv_XsIeO17RoC46PV0E3O4VY1Zy8YHQRuUNocM593jhMqjrA/viewform" target="_blank" rel="noopener">Tell us how it went →</a>
+      </div>
+    </section>
+
+    <!-- ================= TICKET AVAILABILITY (end of Home) ================= -->
+    <section class="wrap" aria-label="Ticket availability">
+      <div class="capacity" id="capacity-box">
+        <div class="cap-main" id="cap-main"><strong id="cap-remaining">50</strong> tickets still available</div>
+        <div class="cap-sub" id="cap-sub">50 tickets in total — 0 sold so far</div>
+        <div class="cap-track" aria-hidden="true"><div class="cap-fill" id="cap-fill"></div></div>
       </div>
     </section>
     </div><!-- /view-home -->
@@ -2533,20 +2535,38 @@
           renderSelection();
         }
 
-        /* The endpoint lists ticket numbers directly:
+        /* The endpoint lists ticket numbers:
            tickets.issued (Sold) and tickets.pending (Held). A number
-           listed as Issued always wins over Held. */
+           listed as Issued always wins over Held.
+           A multi-ticket booking's numbers live in ONE sheet cell as
+           "4, 5", and the endpoint passes that cell through as a
+           single entry — so every entry is scanned for ALL the
+           numbers it carries (the same treatment bookingsFromData
+           gives booking rows), and a bare string instead of an array
+           is handled too. A lone parseInt per entry read "4, 5" as
+           just 4 and silently dropped ticket 5: the picker showed it
+           as free, and the Reserve confirmation — which waits for
+           EVERY picked ticket to appear in these lists — could never
+           see it, leaving the buyer stuck on "couldn't confirm" even
+           though their booking was sitting in the sheet. */
+        function ticketNumsFrom(raw) {
+          var out = [];
+          var items = Array.isArray(raw) ? raw : (raw == null ? [] : [raw]);
+          items.forEach(function (v) {
+            var found = String(v == null ? "" : v).match(/\d+/g);
+            if (!found) { return; }
+            found.forEach(function (d) {
+              var n = parseInt(d, 10);
+              if (n >= 1 && n <= CAPACITY) { out.push(n); }
+            });
+          });
+          return out;
+        }
         function ticketsFromData(data) {
           var sold = {}, held = {};
           var t = (data && data.tickets) || {};
-          (t.pending || []).forEach(function (v) {
-            var n = parseInt(v, 10);
-            if (n >= 1 && n <= CAPACITY) { held[n] = true; }
-          });
-          (t.issued || []).forEach(function (v) {
-            var n = parseInt(v, 10);
-            if (n >= 1 && n <= CAPACITY) { sold[n] = true; delete held[n]; }
-          });
+          ticketNumsFrom(t.pending).forEach(function (n) { held[n] = true; });
+          ticketNumsFrom(t.issued).forEach(function (n) { sold[n] = true; delete held[n]; });
           return {
             sold: Object.keys(sold).map(Number),
             held: Object.keys(held).map(Number)
