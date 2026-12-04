@@ -1608,6 +1608,13 @@
       .perf-line { margin: 5px 0 0; color: var(--ink-soft); font-size: 0.95rem; line-height: 1.5; }
       .perf-line strong { color: var(--cream); font-weight: 600; }
       .perf-line .pl-label { color: var(--gold-bright); font-weight: 700; }
+      .perf-status-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+      .perf-status-row .pl-label { color: var(--gold-bright); font-weight: 700; font-size: 0.95rem; }
+      select.perf-status-select { width: auto; min-width: 168px; flex: 0 1 auto; padding: 8px 12px; }
+      select.perf-status-select:disabled { opacity: 0.55; cursor: wait; }
+      .perf-status-msg { margin: 8px 0 0; color: var(--ink-soft); font-size: 0.92rem; line-height: 1.5; }
+      .perf-status-msg.is-ok { color: var(--gold-bright); font-weight: 600; }
+      .perf-status-msg.is-err { color: #ffb3c9; font-weight: 700; }
     </style>
   </head>
   <body>
@@ -2257,13 +2264,15 @@
         <div class="draw-history" id="draw-history" aria-label="Numbers already drawn"></div>
       </div>
 
-      <!-- Performance registrations — read-only list of the acts
-           registered through the Perform at the D&D form, from the
-           endpoint's performances rows, latest first. Status
-           changes happen in the sheet, not here. -->
+      <!-- Performance registrations — the acts registered through
+           the Perform at the D&D form, from the endpoint's
+           performances rows, latest first. Each act carries a
+           status dropdown (Pending / Confirmed / Cancelled):
+           changing it posts the new status to the sheet and the
+           row only shows it as saved once the feed confirms it. -->
       <div class="panel op-panel" aria-labelledby="op-perf-h">
         <h3 id="op-perf-h">Performance registrations</h3>
-        <p class="sub">Every act registered through the Perform at the D&amp;D form, latest first. This list is read-only — status changes are made in the sheet.</p>
+        <p class="sub">Every act registered through the Perform at the D&amp;D form, latest first. Use each act's status dropdown to mark it Pending, Confirmed or Cancelled.</p>
         <p class="emcee-msg" id="op-perf-msg" role="status">Loading the registrations…</p>
         <div class="perf-list" id="op-perf-list"></div>
         <div class="draw-actions" style="justify-content:flex-start; margin-top:16px;">
@@ -4406,7 +4415,8 @@
            performances rows and fills the whole form for editing,
            matching the contact by digits only, leading zeros
            ignored. The Operator page lists the same rows, latest
-           first, read-only; status changes happen in the sheet.
+           first, each with a status dropdown the committee can
+           flip right there (see the operator list below).
            The endpoint may not return a performances section at
            all (the script before its performance handler was
            deployed) — every reader treats a missing section as an
@@ -4629,13 +4639,24 @@
         /* ----- operator: performance registrations list -----
            The same performances rows the form reads, printed
            latest first on the Operator page: name, type, form,
-           songs, members, contact, status and timestamp for each
-           act. Read-only — the committee changes statuses in the
-           sheet. Fails closed like every other list here: an
-           unreachable endpoint shows a plain message and no data. */
+           songs, members, contact and timestamp for each act,
+           plus a status dropdown — Pending, Confirmed or
+           Cancelled, the sheet's three status words — preset to
+           the act's current status. Changing it POSTs exactly
+           { type:"performanceStatus", contact, status } to the
+           same Apps Script as every other write here, then polls
+           the endpoint's performances rows until that contact's
+           row shows the new status; only then does the row say
+           the change is saved. While a change is being confirmed
+           that row's dropdown stays disabled. If the new status
+           never appears in the feed, the row says so plainly and
+           the dropdown goes back to the previous value. Fails
+           closed like every other list here: an unreachable
+           endpoint shows a plain message and no data. */
         var opPerfMsg = document.getElementById("op-perf-msg"),
             opPerfList = document.getElementById("op-perf-list");
         var opPerfInFlight = false;
+        var OP_PERF_STATUSES = ["Pending", "Confirmed", "Cancelled"];
         function renderOpPerformances(rows) {
           if (!rows.length) {
             opPerfList.innerHTML = "";
@@ -4646,6 +4667,7 @@
           opPerfMsg.hidden = true;
           opPerfList.innerHTML = rows.map(function (r) {
             var kind = r.type ? (r.type + (r.form ? " · " + r.form : "")) : "";
+            var cur = OP_PERF_STATUSES.indexOf(r.status) >= 0 ? r.status : "Pending";
             var html = "<article class=\"perf-item\">"
               + "<div class=\"perf-head\"><span class=\"perf-name\">" + escHtml(r.name || "—") + "</span>"
               + (r.timestamp ? "<span class=\"perf-when\">" + escHtml(r.timestamp) + "</span>" : "")
@@ -4655,10 +4677,55 @@
             if (r.members) { html += "<p class=\"perf-line\"><span class=\"pl-label\">With:</span> " + escHtml(r.members) + "</p>"; }
             if (r.notes) { html += "<p class=\"perf-line\"><span class=\"pl-label\">Notes:</span> " + escHtml(r.notes) + "</p>"; }
             if (r.contact) { html += "<p class=\"perf-line\"><span class=\"pl-label\">Contact:</span> " + escHtml(r.contact) + "</p>"; }
-            if (r.status) { html += "<p class=\"perf-line\"><span class=\"pl-label\">Status:</span> " + escHtml(r.status) + "</p>"; }
+            html += "<div class=\"perf-status-row\"><span class=\"pl-label\" aria-hidden=\"true\">Status:</span>"
+              + "<select class=\"perf-status-select\" data-contact=\"" + escHtml(r.contact) + "\" data-status=\"" + escHtml(cur) + "\" aria-label=\"Status for " + escHtml(r.name || "this act") + "\">"
+              + OP_PERF_STATUSES.map(function (s) {
+                  return "<option value=\"" + s + "\"" + (s === cur ? " selected" : "") + ">" + s + "</option>";
+                }).join("")
+              + "</select></div>"
+              + "<p class=\"perf-status-msg\" role=\"status\" hidden></p>";
             html += "</article>";
             return html;
           }).join("");
+          var sels = opPerfList.querySelectorAll(".perf-status-select");
+          for (var si = 0; si < sels.length; si++) {
+            sels[si].addEventListener("change", function () { changeOpPerfStatus(this); });
+          }
+        }
+        function changeOpPerfStatus(sel) {
+          var contact = sel.getAttribute("data-contact") || "";
+          var prev = sel.getAttribute("data-status") || "Pending";
+          var next = sel.value;
+          if (next === prev) { return; }
+          var item = sel;
+          while (item && !(item.classList && item.classList.contains("perf-item"))) { item = item.parentNode; }
+          var msg = item ? item.querySelector(".perf-status-msg") : null;
+          sel.disabled = true;
+          if (msg) {
+            msg.hidden = false;
+            msg.className = "perf-status-msg";
+            msg.textContent = "Saving — checking the sheet for the new status…";
+          }
+          postToSheet({ type: "performanceStatus", contact: contact, status: next }).then(function () {
+            return pollSheetFeed(function (data) {
+              var row = findPerformance(performancesFromData(data), contact);
+              return !!row && row.status.toLowerCase() === next.toLowerCase();
+            }, 16, function () {
+              if (msg) { msg.textContent = "Still checking the sheet for the new status…"; }
+            });
+          }).then(function (ok) {
+            sel.disabled = false;
+            if (!msg) { return; }
+            if (ok) {
+              sel.setAttribute("data-status", next);
+              msg.className = "perf-status-msg is-ok";
+              msg.textContent = "✓ Saved — this act is now " + next + ".";
+            } else {
+              sel.value = prev;
+              msg.className = "perf-status-msg is-err";
+              msg.textContent = "That change didn't show up in the sheet, so the status has been put back to " + prev + ". Please wait a moment and try again.";
+            }
+          });
         }
         function loadOpPerformances() {
           if (opPerfInFlight) { return; }
