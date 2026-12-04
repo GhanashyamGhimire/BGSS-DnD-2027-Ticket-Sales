@@ -1547,6 +1547,67 @@
       }
       .footer-logo img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); display: block; }
       footer .footer-name { color: var(--cream); font-size: 0.92rem; font-weight: 600; letter-spacing: 0.04em; margin: 0; }
+
+      /* ---------- who's booked button (ticket picker) ---------- */
+      .see-booked-btn {
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        width: 100%; margin-top: 24px;
+        background: var(--gold); color: #2a0a2e;
+        border-radius: 999px;
+        padding: 15px 26px;
+        font-weight: 800; font-size: 1.15rem; letter-spacing: 0.03em;
+        text-decoration: none; text-align: center;
+        box-shadow: 0 10px 28px rgba(246, 196, 83, 0.4);
+        min-height: 3.5rem;
+      }
+      a.see-booked-btn:hover { background: var(--gold-bright); }
+      .see-booked-btn:focus-visible { outline: 3px solid var(--pink-soft); outline-offset: 2px; }
+
+      /* ---------- performance registration form ---------- */
+      .perf-flabel { display: block; font-weight: 600; margin: 0 0 7px; font-size: 0.98rem; }
+      .seg-row { display: flex; gap: 10px; flex-wrap: wrap; }
+      .seg-btn {
+        flex: 1 1 0; min-width: 104px;
+        background: var(--plum-950);
+        border: 1.5px solid rgba(255, 246, 236, 0.3);
+        color: var(--cream);
+        border-radius: 12px;
+        padding: 11px 14px;
+        font: inherit; font-weight: 700; font-size: 1rem;
+        cursor: pointer; min-height: 3rem;
+      }
+      .seg-btn:hover { border-color: var(--gold); }
+      .seg-btn.is-on { background: rgba(246, 196, 83, 0.16); border-color: var(--gold); color: var(--gold-bright); }
+      .seg-btn:focus-visible { outline: 3px solid var(--pink-soft); outline-offset: 2px; }
+      textarea {
+        width: 100%;
+        background: var(--plum-950);
+        border: 1.5px solid rgba(255, 246, 236, 0.3);
+        border-radius: 12px;
+        color: var(--cream);
+        font: inherit;
+        padding: 11px 14px;
+        resize: vertical;
+      }
+      textarea::placeholder { color: rgba(243, 217, 236, 0.45); }
+      textarea:focus-visible { outline: 3px solid var(--pink-soft); outline-offset: 2px; }
+      .perf-done { text-align: center; }
+      .perf-done .sub { max-width: 540px; margin-left: auto; margin-right: auto; }
+
+      /* ---------- operator: performance registrations list ---------- */
+      .perf-list { display: grid; gap: 12px; margin-top: 16px; }
+      .perf-item {
+        background: var(--plum-950);
+        border: 1.5px solid rgba(255, 246, 236, 0.22);
+        border-radius: 14px;
+        padding: 14px 18px;
+      }
+      .perf-head { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+      .perf-name { font-weight: 700; color: var(--cream); font-size: 1.05rem; }
+      .perf-when { color: var(--ink-soft); font-size: 0.88rem; }
+      .perf-line { margin: 5px 0 0; color: var(--ink-soft); font-size: 0.95rem; line-height: 1.5; }
+      .perf-line strong { color: var(--cream); font-weight: 600; }
+      .perf-line .pl-label { color: var(--gold-bright); font-weight: 700; }
     </style>
   </head>
   <body>
@@ -1700,6 +1761,8 @@
       <div class="cta-block">
         <a class="sale-pill" href="#pick" style="margin-top:0;"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.6 2.6 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.6 2.6 0 0 0 0-5z"/><path d="M13.5 6.5v2M13.5 11v2M13.5 15.5v2" stroke-dasharray="1.5 2.6"/></svg> Get your ticket</a>
         <p>Only 50 tickets for the night — pick yours before they're gone.</p>
+        <a class="sale-pill gold" href="#perform" style="margin-top:16px;">Perform at the D&amp;D</a>
+        <p>Taking the stage this year? Register your dance or singing act with the programme team.</p>
         <a class="bail-banner" id="bail-banner" href="#bail" aria-label="Request a bail — make them dance" hidden>
           <p class="bb-kicker">★ The BGSS tradition, turned all the way up ★</p>
           <span class="bb-title">MAKE THEM DANCE!</span>
@@ -1767,6 +1830,7 @@
         <button class="continue-btn is-disabled" type="button" id="continue-btn" aria-disabled="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.6 2.6 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.6 2.6 0 0 0 0-5z"/><path d="M13.5 6.5v2M13.5 11v2M13.5 15.5v2" stroke-dasharray="1.5 2.6"/></svg> Continue to payment →</button>
         <p class="pick-hint" id="pick-hint" hidden>Choose at least one ticket above to continue.</p>
       </div>
+      <a class="see-booked-btn" href="#bookings">See who's booked</a>
     </section>
     </div><!-- /view-pick -->
 
@@ -2026,6 +2090,106 @@
     </section>
     </div><!-- /view-bail -->
 
+    <div id="view-perform" hidden>
+    <div class="wrap back-bar">
+      <a class="back-btn" href="#home"><span class="arrow" aria-hidden="true">←</span> Back to Home</a>
+    </div>
+
+    <!-- ================= PERFORM AT THE D&D =================
+         Registration for the night's stage acts — dance (solo,
+         group or couple) and singing. Submissions POST to the same
+         Apps Script as tickets and bails, marked
+         type:"performance", and land in the sheet's performance
+         registrations, one row per WhatsApp number: saving with a
+         number that already has a registration updates that row.
+         "Find my registration" reads the endpoint's performances
+         rows and fills the form for editing, matching the contact
+         by digits only, leading zeros ignored. -->
+    <section class="wrap" aria-labelledby="perform-h">
+      <div class="sec-head">
+        <div class="marquee-rule" aria-hidden="true">✦ ✦ ✦</div>
+        <h2 id="perform-h">Perform at the <span class="accent">D&amp;D</span></h2>
+        <p>The stage is yours! Register your dance or singing act below and the programme committee will slot you into the night. Already registered and want to change something? Type your WhatsApp number and tap “Find my registration” — your act fills in, ready to edit.</p>
+      </div>
+
+      <form id="perf-form" novalidate>
+        <div class="panel step-panel" id="perf-panel">
+          <h3>Your performance</h3>
+          <p class="sub">Tell the programme team who's performing, what you're performing, and the song(s) you've picked.</p>
+
+          <p class="form-error" id="perf-error" role="alert"></p>
+
+          <div class="field">
+            <label class="f-label" for="perf-name">Your name</label>
+            <input type="text" id="perf-name" autocomplete="name" placeholder="Your full name" />
+          </div>
+
+          <div class="field">
+            <label class="f-label" for="perf-contact">WhatsApp number
+              <span class="hint">Your registration is matched by this number — if you come back to update your act, use the same number.</span>
+            </label>
+            <input type="tel" id="perf-contact" autocomplete="tel" placeholder="e.g. 9XXX XXXX" />
+            <div style="margin-top:10px;">
+              <button class="ed-nav-btn" type="button" id="perf-find">Find my registration</button>
+            </div>
+            <p class="picker-chosen" id="perf-find-msg" hidden></p>
+          </div>
+
+          <div class="field">
+            <span class="perf-flabel" id="perf-type-label">Performance type</span>
+            <div class="seg-row" role="group" aria-labelledby="perf-type-label">
+              <button class="seg-btn" type="button" id="perf-type-dance" aria-pressed="false">Dance</button>
+              <button class="seg-btn" type="button" id="perf-type-singing" aria-pressed="false">Singing</button>
+            </div>
+          </div>
+
+          <div class="field" id="perf-form-field" hidden>
+            <span class="perf-flabel" id="perf-form-label">Dance form</span>
+            <div class="seg-row" role="group" aria-labelledby="perf-form-label">
+              <button class="seg-btn" type="button" data-form="Solo" aria-pressed="false">Solo</button>
+              <button class="seg-btn" type="button" data-form="Group" aria-pressed="false">Group</button>
+              <button class="seg-btn" type="button" data-form="Couple" aria-pressed="false">Couple</button>
+            </div>
+          </div>
+
+          <div class="field" id="perf-members-field" hidden>
+            <label class="f-label" for="perf-members">Who's performing with you?
+              <span class="hint">The others in your act.</span>
+            </label>
+            <input type="text" id="perf-members" autocomplete="off" placeholder="e.g. Nitu, Kate, Chaitanya" />
+          </div>
+
+          <div class="field">
+            <label class="f-label" for="perf-songs">Song(s)
+              <span class="hint">One song per line.</span>
+            </label>
+            <textarea id="perf-songs" rows="3" placeholder="One song per line"></textarea>
+          </div>
+
+          <div class="field">
+            <label class="f-label" for="perf-notes">Notes
+              <span class="hint">Optional — anything the programme team should know.</span>
+            </label>
+            <textarea id="perf-notes" rows="2" placeholder="Props, timing, a surprise entrance…"></textarea>
+          </div>
+
+          <button class="wa-btn" type="submit" id="perf-submit" style="background:var(--pink); box-shadow:0 10px 28px rgba(255,46,136,0.35);">Register my performance</button>
+          <p class="form-note">Your registration goes straight to the programme committee's list.</p>
+        </div>
+      </form>
+
+      <div class="panel step-panel perf-done" id="perf-done" hidden>
+        <div class="done-check" aria-hidden="true">✓</div>
+        <h3 id="perf-done-title">You're registered</h3>
+        <p class="sub" id="perf-done-sub"></p>
+        <div class="done-actions">
+          <button class="continue-btn" type="button" id="perf-again">Register another act</button>
+          <a class="back-btn" href="#home"><span class="arrow" aria-hidden="true">←</span> Back to Home</a>
+        </div>
+      </div>
+    </section>
+    </div><!-- /view-perform -->
+
     <div id="view-operator" hidden>
     <div class="wrap back-bar">
       <a class="back-btn" href="#home">Home</a>
@@ -2091,6 +2255,20 @@
           <button class="ed-nav-btn" type="button" id="draw-reset">Reset draw</button>
         </div>
         <div class="draw-history" id="draw-history" aria-label="Numbers already drawn"></div>
+      </div>
+
+      <!-- Performance registrations — read-only list of the acts
+           registered through the Perform at the D&D form, from the
+           endpoint's performances rows, latest first. Status
+           changes happen in the sheet, not here. -->
+      <div class="panel op-panel" aria-labelledby="op-perf-h">
+        <h3 id="op-perf-h">Performance registrations</h3>
+        <p class="sub">Every act registered through the Perform at the D&amp;D form, latest first. This list is read-only — status changes are made in the sheet.</p>
+        <p class="emcee-msg" id="op-perf-msg" role="status">Loading the registrations…</p>
+        <div class="perf-list" id="op-perf-list"></div>
+        <div class="draw-actions" style="justify-content:flex-start; margin-top:16px;">
+          <button class="ed-nav-btn" type="button" id="op-perf-refresh">Refresh</button>
+        </div>
       </div>
     </section>
     </div><!-- /view-operator -->
@@ -2254,7 +2432,7 @@
         /* The same endpoint serves every live READ on the page: a GET
            returns one JSON object — { ok, tickets: { issued, pending },
            bookings: [{ name, tickets, status }], bails: [rows],
-           programme: [rows], settings: { bail_visible, event_day_live,
+           programme: [rows], performances: [rows], settings: { bail_visible, event_day_live,
            feedback_live }, votes: [rows] } — and fetchPortalData()
            (below, beside postToSheet) is the single reader for it.
            The ticket lists, public bookings, bail queue, programme,
@@ -2370,6 +2548,7 @@
             pickView = document.getElementById("view-pick"),
             ticketsView = document.getElementById("view-tickets"),
             bailView = document.getElementById("view-bail"),
+            performView = document.getElementById("view-perform"),
             operatorView = document.getElementById("view-operator"),
             emceeView = document.getElementById("view-emcee"),
             bookingsView = document.getElementById("view-bookings"),
@@ -2380,6 +2559,7 @@
           var view = h === "#pick" ? "pick"
             : (h === "#pay" || h === "#tickets") ? "pay"
             : h === "#bail" ? "bail"
+            : h === "#perform" ? "perform"
             : h === "#operator" ? "operator"
             : h === "#emcee" ? "emcee"
             : h === "#bookings" ? "bookings"
@@ -2389,6 +2569,7 @@
           pickView.hidden = view !== "pick";
           ticketsView.hidden = view !== "pay";
           bailView.hidden = view !== "bail";
+          performView.hidden = view !== "perform";
           operatorView.hidden = view !== "operator";
           emceeView.hidden = view !== "emcee";
           bookingsView.hidden = view !== "bookings";
@@ -2404,6 +2585,8 @@
               ? "Pick your tickets — BGSS Annual Dinner & Dance 2027"
               : view === "bail"
                 ? "Request a bail — BGSS Annual Dinner & Dance 2027"
+                : view === "perform"
+                  ? "Perform at the D&D — BGSS Annual Dinner & Dance 2027"
                 : view === "operator"
                     ? "Event Day operator — BGSS Annual Dinner & Dance 2027"
                     : view === "emcee"
@@ -2417,6 +2600,7 @@
           if (view === "pay") renderSelection();
           if (view === "home" || view === "bail" || view === "operator") loadSettings();
           if (view === "emcee" && emceeReady) loadEmcee();
+          if (view === "operator" && perfReady) loadOpPerformances();
           if (view === "bookings" && bookingsReady) loadBookings();
           if (view === "wizard" && bookingsReady) loadWizardBookings();
           if (view === "pay" && confirmReady) restoreConfirmation();
@@ -4203,6 +4387,296 @@
           bailForm.hidden = false;
           bailPanel.scrollIntoView({ block: "start", behavior: "smooth" });
         });
+
+        /* ---------- performance registrations ("Perform at the D&D") ----------
+           The public form on #perform registers a dance or singing
+           act for the night. Submissions POST to the same Apps
+           Script as tickets and bails, marked type:"performance",
+           with exactly { name, contact, performanceType, form,
+           songs, members, notes } beside the type; the script
+           keeps one row per WhatsApp number, so saving with a
+           number that already has a registration updates that row
+           instead of adding a second one. The write is confirmed
+           the same way as every other write on this page:
+           fire-and-forget POST (see postToSheet), then watch the
+           endpoint's JSON — its performances rows — until a row
+           with the same number shows up there, up to about 30
+           seconds of polling; only then does the page claim
+           success. "Find my registration" reads the same
+           performances rows and fills the whole form for editing,
+           matching the contact by digits only, leading zeros
+           ignored. The Operator page lists the same rows, latest
+           first, read-only; status changes happen in the sheet.
+           The endpoint may not return a performances section at
+           all (the script before its performance handler was
+           deployed) — every reader treats a missing section as an
+           empty list, so the page keeps working, and a submission
+           simply can't be confirmed until the script is
+           re-deployed: the form says so plainly and offers a
+           retry rather than claiming a save it never saw. */
+        var perfReady = false;
+        var perfFormEl = document.getElementById("perf-form"),
+            perfPanel = document.getElementById("perf-panel"),
+            perfDone = document.getElementById("perf-done"),
+            perfErr = document.getElementById("perf-error"),
+            perfNameEl = document.getElementById("perf-name"),
+            perfContactEl = document.getElementById("perf-contact"),
+            perfFindBtn = document.getElementById("perf-find"),
+            perfFindMsg = document.getElementById("perf-find-msg"),
+            perfTypeDanceBtn = document.getElementById("perf-type-dance"),
+            perfTypeSingBtn = document.getElementById("perf-type-singing"),
+            perfFormField = document.getElementById("perf-form-field"),
+            perfMembersField = document.getElementById("perf-members-field"),
+            perfMembersEl = document.getElementById("perf-members"),
+            perfSongsEl = document.getElementById("perf-songs"),
+            perfNotesEl = document.getElementById("perf-notes"),
+            perfSubmitBtn = document.getElementById("perf-submit"),
+            perfDoneTitle = document.getElementById("perf-done-title"),
+            perfDoneSub = document.getElementById("perf-done-sub");
+        var perfFormBtns = perfFormField.querySelectorAll(".seg-btn");
+        var perfType = "", perfDanceForm = "", perfSending = false;
+        var PERF_LABEL = "Register my performance";
+
+        /* Contacts match on digits only, leading zeros ignored, so
+           "0812 3456", "+65 8123 456" written loosely and the
+           sheet's stored form of the same number still find each
+           other. */
+        function normContact(raw) {
+          return String(raw == null ? "" : raw).replace(/\D/g, "").replace(/^0+/, "");
+        }
+        /* The endpoint's performances rows are raw sheet rows:
+           [timestamp, name, contact, type, form, songs, members,
+           notes, status]. A header row, if the script sends one,
+           is skipped by its Timestamp/Name cells. */
+        function performancesFromData(data) {
+          var rows = toRowArrays(data && data.performances);
+          var out = [];
+          rows.forEach(function (r) {
+            if (!r || !r.length) { return; }
+            var ts = String(r[0] == null ? "" : r[0]).trim();
+            var name = String(r[1] == null ? "" : r[1]).trim();
+            if (ts.toLowerCase() === "timestamp" || name.toLowerCase() === "name") { return; }
+            if (!ts && !name) { return; }
+            out.push({
+              timestamp: ts,
+              name: name,
+              contact: String(r[2] == null ? "" : r[2]).trim(),
+              type: String(r[3] == null ? "" : r[3]).trim(),
+              form: String(r[4] == null ? "" : r[4]).trim(),
+              songs: String(r[5] == null ? "" : r[5]),
+              members: String(r[6] == null ? "" : r[6]).trim(),
+              notes: String(r[7] == null ? "" : r[7]).trim(),
+              status: String(r[8] == null ? "" : r[8]).trim()
+            });
+          });
+          return out;
+        }
+        function findPerformance(list, contactRaw) {
+          var want = normContact(contactRaw);
+          if (!want) { return null; }
+          for (var i = 0; i < list.length; i++) {
+            if (normContact(list[i].contact) === want) { return list[i]; }
+          }
+          return null;
+        }
+
+        /* The dance-form toggle only exists for Dance, and the
+           members field only for Group and Couple dance acts —
+           everything else stays hidden. */
+        function perfSyncFields() {
+          perfTypeDanceBtn.classList.toggle("is-on", perfType === "Dance");
+          perfTypeDanceBtn.setAttribute("aria-pressed", perfType === "Dance" ? "true" : "false");
+          perfTypeSingBtn.classList.toggle("is-on", perfType === "Singing");
+          perfTypeSingBtn.setAttribute("aria-pressed", perfType === "Singing" ? "true" : "false");
+          perfFormField.hidden = perfType !== "Dance";
+          for (var i = 0; i < perfFormBtns.length; i++) {
+            var on = perfType === "Dance" && perfFormBtns[i].getAttribute("data-form") === perfDanceForm;
+            perfFormBtns[i].classList.toggle("is-on", on);
+            perfFormBtns[i].setAttribute("aria-pressed", on ? "true" : "false");
+          }
+          perfMembersField.hidden = !(perfType === "Dance" && (perfDanceForm === "Group" || perfDanceForm === "Couple"));
+        }
+        perfTypeDanceBtn.addEventListener("click", function () { perfType = "Dance"; perfSyncFields(); });
+        perfTypeSingBtn.addEventListener("click", function () { perfType = "Singing"; perfSyncFields(); });
+        for (var pfi = 0; pfi < perfFormBtns.length; pfi++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              perfDanceForm = btn.getAttribute("data-form") || "";
+              perfSyncFields();
+            });
+          })(perfFormBtns[pfi]);
+        }
+
+        function perfFillForm(row) {
+          perfNameEl.value = row.name;
+          perfContactEl.value = row.contact;
+          perfType = row.type === "Singing" ? "Singing" : "Dance";
+          perfDanceForm = (row.form === "Solo" || row.form === "Group" || row.form === "Couple") ? row.form : "";
+          perfSongsEl.value = row.songs;
+          perfMembersEl.value = row.members;
+          perfNotesEl.value = row.notes;
+          perfSyncFields();
+        }
+        perfFindBtn.addEventListener("click", function () {
+          perfFindMsg.hidden = false;
+          if (!normContact(perfContactEl.value)) {
+            perfFindMsg.textContent = "Type your WhatsApp number above first, then tap Find my registration.";
+            return;
+          }
+          perfFindBtn.disabled = true;
+          perfFindMsg.textContent = "Looking for your registration…";
+          fetchPortalData().then(function (data) {
+            perfFindBtn.disabled = false;
+            if (!data) {
+              perfFindMsg.textContent = "We couldn't reach the registrations list just now — please try again in a moment.";
+              return;
+            }
+            var row = findPerformance(performancesFromData(data), perfContactEl.value);
+            if (!row) {
+              perfFindMsg.textContent = "No registration found for that number yet — fill in the form below and tap Register to add yours.";
+              return;
+            }
+            perfFillForm(row);
+            perfFindMsg.textContent = "✓ Found it — your registration is filled in below. Change anything you like, then tap “Register my performance” to save the update.";
+          });
+        });
+
+        function perfInFeed(data, contactRaw) {
+          return !!findPerformance(performancesFromData(data), contactRaw);
+        }
+        function logPerformance(payload, onPolling) {
+          if (!APPS_SCRIPT_URL) { return Promise.resolve(true); }
+          if (!window.fetch) { return Promise.resolve(false); }
+          return postToSheet(payload).then(function () {
+            return pollSheetFeed(function (data) {
+              return perfInFeed(data, payload.contact);
+            }, 9, onPolling);
+          });
+        }
+        perfFormEl.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          if (perfSending) return;
+          var problems = [];
+          if (!perfNameEl.value.trim()) problems.push("your name");
+          if (!normContact(perfContactEl.value)) problems.push("your WhatsApp number");
+          if (!perfType) problems.push("whether you're dancing or singing");
+          if (perfType === "Dance" && !perfDanceForm) problems.push("your dance form — Solo, Group or Couple");
+          if (!perfSongsEl.value.trim()) problems.push("your song(s) — one per line");
+          if (problems.length) {
+            perfErr.textContent = "Almost there — we just need " + problems.join(", ") + ".";
+            perfErr.classList.add("show");
+            perfErr.scrollIntoView({ block: "center", behavior: "smooth" });
+            return;
+          }
+          perfErr.classList.remove("show");
+          var payload = {
+            type: "performance",
+            name: perfNameEl.value.trim(),
+            contact: perfContactEl.value.trim(),
+            performanceType: perfType,
+            form: perfType === "Dance" ? perfDanceForm : "",
+            songs: perfSongsEl.value.trim(),
+            members: perfMembersField.hidden ? "" : perfMembersEl.value.trim(),
+            notes: perfNotesEl.value.trim()
+          };
+          perfSending = true;
+          perfSubmitBtn.disabled = true;
+          perfSubmitBtn.textContent = "Sending your registration…";
+          /* Whether this save updates an existing registration is
+             read from the sheet's current state just before
+             posting — the same number already there means this
+             save overwrites that row. */
+          fetchPortalData().then(function (data) {
+            var isUpdate = !!(data && findPerformance(performancesFromData(data), payload.contact));
+            return logPerformance(payload, function () {
+              if (perfSending) { perfSubmitBtn.textContent = "Checking the sheet for your registration…"; }
+            }).then(function (ok) { return { ok: ok, isUpdate: isUpdate }; });
+          }).then(function (res) {
+            perfSending = false;
+            perfSubmitBtn.disabled = false;
+            if (!res.ok) {
+              perfSubmitBtn.textContent = "Retry — register my performance";
+              perfErr.textContent = "We sent your registration, but it hasn't shown up in the programme committee's list yet, so we can't confirm it's saved. Please wait a moment and tap Retry.";
+              perfErr.classList.add("show");
+              perfErr.scrollIntoView({ block: "center", behavior: "smooth" });
+              return;
+            }
+            perfSubmitBtn.textContent = PERF_LABEL;
+            perfDoneTitle.textContent = res.isUpdate ? "Your registration is updated" : "You're registered";
+            perfDoneSub.textContent = res.isUpdate
+              ? "Thank you, " + payload.name + " — your updated act is with the programme committee. Changed your mind about anything? Come back to this page, find your registration with your WhatsApp number, and edit it any time."
+              : "Thank you, " + payload.name + " — your act is with the programme committee. Need to change anything later? Come back to this page, find your registration with your WhatsApp number, and edit it any time.";
+            perfFormEl.hidden = true;
+            perfDone.hidden = false;
+            perfDone.scrollIntoView({ block: "start", behavior: "smooth" });
+          });
+        });
+        document.getElementById("perf-again").addEventListener("click", function () {
+          perfFormEl.reset();
+          perfType = "";
+          perfDanceForm = "";
+          perfSyncFields();
+          perfFindMsg.hidden = true;
+          perfFindMsg.textContent = "";
+          perfSubmitBtn.textContent = PERF_LABEL;
+          perfErr.classList.remove("show");
+          perfDone.hidden = true;
+          perfFormEl.hidden = false;
+          perfPanel.scrollIntoView({ block: "start", behavior: "smooth" });
+        });
+        perfSyncFields();
+
+        /* ----- operator: performance registrations list -----
+           The same performances rows the form reads, printed
+           latest first on the Operator page: name, type, form,
+           songs, members, contact, status and timestamp for each
+           act. Read-only — the committee changes statuses in the
+           sheet. Fails closed like every other list here: an
+           unreachable endpoint shows a plain message and no data. */
+        var opPerfMsg = document.getElementById("op-perf-msg"),
+            opPerfList = document.getElementById("op-perf-list");
+        var opPerfInFlight = false;
+        function renderOpPerformances(rows) {
+          if (!rows.length) {
+            opPerfList.innerHTML = "";
+            opPerfMsg.hidden = false;
+            opPerfMsg.textContent = "No performance registrations yet — acts registered through the Perform at the D&D form will appear here.";
+            return;
+          }
+          opPerfMsg.hidden = true;
+          opPerfList.innerHTML = rows.map(function (r) {
+            var kind = r.type ? (r.type + (r.form ? " · " + r.form : "")) : "";
+            var html = "<article class=\"perf-item\">"
+              + "<div class=\"perf-head\"><span class=\"perf-name\">" + escHtml(r.name || "—") + "</span>"
+              + (r.timestamp ? "<span class=\"perf-when\">" + escHtml(r.timestamp) + "</span>" : "")
+              + "</div>";
+            if (kind) { html += "<p class=\"perf-line\"><strong>" + escHtml(kind) + "</strong></p>"; }
+            if (r.songs) { html += "<p class=\"perf-line\"><span class=\"pl-label\">Songs:</span> " + escHtml(r.songs).replace(/\r?\n/g, "<br />") + "</p>"; }
+            if (r.members) { html += "<p class=\"perf-line\"><span class=\"pl-label\">With:</span> " + escHtml(r.members) + "</p>"; }
+            if (r.notes) { html += "<p class=\"perf-line\"><span class=\"pl-label\">Notes:</span> " + escHtml(r.notes) + "</p>"; }
+            if (r.contact) { html += "<p class=\"perf-line\"><span class=\"pl-label\">Contact:</span> " + escHtml(r.contact) + "</p>"; }
+            if (r.status) { html += "<p class=\"perf-line\"><span class=\"pl-label\">Status:</span> " + escHtml(r.status) + "</p>"; }
+            html += "</article>";
+            return html;
+          }).join("");
+        }
+        function loadOpPerformances() {
+          if (opPerfInFlight) { return; }
+          opPerfInFlight = true;
+          fetchPortalData().then(function (data) {
+            if (!data) { throw new Error("endpoint fetch failed"); }
+            var rows = performancesFromData(data);
+            rows.reverse(); /* the sheet lists oldest first — show the latest registration first */
+            renderOpPerformances(rows);
+          }).catch(function () {
+            opPerfList.innerHTML = "";
+            opPerfMsg.hidden = false;
+            opPerfMsg.textContent = "The performance registrations are not available yet — the list couldn't be reached just now, so nothing is shown rather than risk showing the wrong list. Tap Refresh to try again.";
+          }).then(function () { opPerfInFlight = false; });
+        }
+        document.getElementById("op-perf-refresh").addEventListener("click", loadOpPerformances);
+        perfReady = true;
+        if (!operatorView.hidden) { loadOpPerformances(); }
 
         /* ---------- event day: lucky draw, best dressed ----------
            Tools built for the night itself.
