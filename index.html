@@ -794,10 +794,11 @@
         max-width: 880px; margin: 0 auto;
       }
       /* 4 across on mobile, 8 across from 760px up. Flex (not grid) so
-         the partial last row — 51 tiles (50 tickets + the 9¾ tile)
-         leaves 3 over at both widths — centres itself in the middle
-         instead of hanging off the left. Each tile's flex-basis is
-         (100% minus the gaps in its row) divided by the column count. */
+         the partial last row — 51 tiles (50 tickets + the 9¾ tile),
+         plus a tile for each assigned Special Guest slot — centres
+         itself in the middle instead of hanging off the left. Each
+         tile's flex-basis is (100% minus the gaps in its row)
+         divided by the column count. */
       .pick-grid .ticket-slot { flex: 0 0 calc((100% - 30px) / 4); }
       @media (min-width: 760px) { .pick-grid .ticket-slot { flex-basis: calc((100% - 70px) / 8); } }
       .ticket-slot {
@@ -840,6 +841,31 @@
       .ticket-slot .ts-sold {
         font-size: 0.6rem; font-weight: 700;
         letter-spacing: 0.14em; text-transform: uppercase; line-height: 1;
+      }
+      /* Special Guest tiles (assigned guest slots only, after ticket
+         50): solid gold with dark words — "Special Guest 1" and
+         "Taken" spelled out, so the meaning never rests on colour
+         alone. Always disabled, never selectable or buyable, and
+         kept at full strength (no sold-style dimming) so the guest
+         reads as honoured, not greyed out. */
+      .ticket-slot.guest-slot {
+        background: linear-gradient(160deg, var(--gold-bright), var(--gold) 55%, var(--gold-deep));
+        border: 2px solid var(--gold-bright);
+        color: #2a0a2e;
+        cursor: not-allowed;
+        box-shadow: 0 8px 22px rgba(246, 196, 83, 0.35), inset 0 0 0 2px rgba(255, 246, 236, 0.45);
+      }
+      .ticket-slot.guest-slot:disabled {
+        opacity: 1;
+        color: #2a0a2e;
+        -webkit-text-fill-color: #2a0a2e;
+      }
+      .ticket-slot.guest-slot:hover { border-color: #fff3b0; }
+      .ticket-slot .ts-guest-star { font-size: 0.85rem; line-height: 1; }
+      .ticket-slot .ts-guest {
+        font-size: 0.64rem; font-weight: 800;
+        letter-spacing: 0.1em; text-transform: uppercase;
+        line-height: 1.25; text-align: center; padding: 0 2px;
       }
       .pick-bar { text-align: center; margin-top: 28px; }
       .pick-summary { font-size: 1.05rem; font-weight: 600; margin: 0 0 14px; }
@@ -1340,6 +1366,7 @@
       .stub-pill.is-confirmed { background: #ffd3e6; color: #8f0f5c; border-color: #ff2e88; }
       .stub-pill.is-issued { background: #d8f5e0; color: #0d6b33; border-color: #22b358; }
       .stub-pill.is-cancelled { background: #e7e2e7; color: #5d475c; border-color: #a89aa8; }
+      .stub-pill.is-guest { background: var(--gold); color: #2a0a2e; border-color: var(--gold-deep); }
       /* Status pills on the plum ticket: gold while pending, hot
          pink once confirmed, green once issued. */
       .stub .stub-pill {
@@ -1358,6 +1385,13 @@
       .stub .stub-pill.is-cancelled {
         background: rgba(255, 255, 255, 0.07); color: #c9b3c9; border-color: #8d7a8d;
         box-shadow: none;
+      }
+      /* The Special Guest tag on the plum ticket: solid gold with
+         dark words, matching the guest tile in the picker grid. */
+      .stub .stub-pill.is-guest {
+        background: linear-gradient(160deg, var(--gold-bright), var(--gold) 60%, var(--gold-deep));
+        color: #2a0a2e; border-color: var(--gold-bright);
+        box-shadow: 0 0 16px rgba(246, 196, 83, 0.4);
       }
       .stub.is-cancelled { opacity: 0.55; filter: grayscale(0.6); }
 
@@ -2658,6 +2692,15 @@
            tickets.issued are Sold; numbers in tickets.pending are
            Held — pending verification (sheet Status "Pending payment"
            or "Paid - to issue") and cannot be picked.
+           Special Guest slots ride in the same issued list as slot
+           numbers above 50 (51 = Special Guest 1, 52 = Special
+           Guest 2, and so on; sheet Status "Special Guest"). They
+           render as gold guest tiles after ticket 50, but they are
+           committee free entries, not paid seats: they never count
+           in sold, held, seats-left, the capacity box or the
+           sold-out state — capacity stays 50 paid seats. A guest
+           tile appears only while its slot is assigned in the feed;
+           unassigned guest slots stay invisible.
            If the fetch fails, the picker says so plainly on its live
            status line and falls back to the last known lists below.
            It never silently shows all-available as if that were live
@@ -2665,7 +2708,10 @@
         var CAPACITY = 50;
         var SOLD_TICKETS = [];
         var HELD_TICKETS = [];
-        var soldSet = {}, heldSet = {};
+        var soldSet = {}, heldSet = {}, guestSet = {};
+        function guestSlots() {
+          return Object.keys(guestSet).map(Number).sort(function (a, b) { return a - b; });
+        }
         SOLD_TICKETS.forEach(function (n) { soldSet[n] = true; });
         function soldCount() { return Object.keys(soldSet).length; }
         function heldCount() { return Object.keys(heldSet).length; }
@@ -2712,10 +2758,13 @@
           var k = Math.max(0, CAPACITY - s - h);
           pickStats.innerHTML = "<strong>" + CAPACITY + " tickets</strong> · " + s + " sold · " + h + " held · " + k + " still available";
         }
-        function applyData(soldList, heldList) {
-          soldSet = {}; heldSet = {};
+        function applyData(soldList, heldList, guestList) {
+          soldSet = {}; heldSet = {}; guestSet = {};
           soldList.forEach(function (n) { if (n >= 1 && n <= CAPACITY) soldSet[n] = true; });
           heldList.forEach(function (n) { if (n >= 1 && n <= CAPACITY && !soldSet[n]) heldSet[n] = true; });
+          /* Guest slots live apart from sold/held so no count,
+             capacity figure or sold-out check ever sees them. */
+          (guestList || []).forEach(function (n) { if (n > CAPACITY) guestSet[n] = true; });
           var pruned = false;
           Object.keys(selectedMap).forEach(function (k) {
             if (soldSet[k] || heldSet[k]) { delete selectedMap[k]; pruned = true; }
@@ -2742,7 +2791,7 @@
            EVERY picked ticket to appear in these lists — could never
            see it, leaving the buyer stuck on "couldn't confirm" even
            though their booking was sitting in the sheet. */
-        function ticketNumsFrom(raw) {
+        function scanNumsFrom(raw, keep) {
           var out = [];
           var items = Array.isArray(raw) ? raw : (raw == null ? [] : [raw]);
           items.forEach(function (v) {
@@ -2750,19 +2799,31 @@
             if (!found) { return; }
             found.forEach(function (d) {
               var n = parseInt(d, 10);
-              if (n >= 1 && n <= CAPACITY) { out.push(n); }
+              if (keep(n)) { out.push(n); }
             });
           });
           return out;
         }
+        function ticketNumsFrom(raw) {
+          return scanNumsFrom(raw, function (n) { return n >= 1 && n <= CAPACITY; });
+        }
+        /* Assigned Special Guest slots: the numbers above CAPACITY
+           in the issued list (51 = Special Guest 1, and so on).
+           Kept out of ticketNumsFrom so sold/held, the Reserve
+           confirmation poll and every count stay paid-seats-only. */
+        function guestNumsFrom(raw) {
+          return scanNumsFrom(raw, function (n) { return n > CAPACITY; });
+        }
         function ticketsFromData(data) {
-          var sold = {}, held = {};
+          var sold = {}, held = {}, guests = {};
           var t = (data && data.tickets) || {};
           ticketNumsFrom(t.pending).forEach(function (n) { held[n] = true; });
           ticketNumsFrom(t.issued).forEach(function (n) { sold[n] = true; delete held[n]; });
+          guestNumsFrom(t.issued).forEach(function (n) { guests[n] = true; });
           return {
             sold: Object.keys(sold).map(Number),
-            held: Object.keys(held).map(Number)
+            held: Object.keys(held).map(Number),
+            guests: Object.keys(guests).map(Number).sort(function (a, b) { return a - b; })
           };
         }
 
@@ -2787,7 +2848,7 @@
             if (!data) { throw new Error("endpoint fetch failed"); }
             data = ticketsFromData(data);
             feedLoaded = true;
-            applyData(data.sold, data.held);
+            applyData(data.sold, data.held, data.guests);
             var now = new Date();
             if (liveStatus) { liveStatus.innerHTML = "<strong>Live</strong> — updated " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ", " + soldCount() + " sold, " + heldCount() + " held"; }
             if (retryBtn) { retryBtn.hidden = true; }
@@ -2834,6 +2895,21 @@
               html += "<button type=\"button\" class=\"ticket-slot wizard-slot\" data-wizard=\"1\" aria-label=\"Ticket 9 and three quarters\">" + TICKET_SVG + "<span class=\"ts-num\">9&#190;</span><span class=\"ts-sold\">Sold</span></button>";
             }
           }
+          /* Assigned Special Guest slots, after ticket 50: one gold
+             tile per slot number above CAPACITY in the feed (51 =
+             Special Guest 1, 52 = Special Guest 2, and so on).
+             Always shown as taken and never selectable or buyable —
+             disabled, no data-num, so the click handler, the
+             selection and the Continue flow never see them, and no
+             count includes them. Unassigned slots render nothing. */
+          var guests = guestSlots();
+          guests.forEach(function (slot) {
+            var guestNo = slot - CAPACITY;
+            html += "<button type=\"button\" class=\"ticket-slot guest-slot\" disabled aria-label=\"Special Guest " + guestNo + " — taken\"><span class=\"ts-guest-star\" aria-hidden=\"true\">&#10022;</span><span class=\"ts-guest\">Special Guest " + guestNo + "</span><span class=\"ts-sold\">Taken</span></button>";
+          });
+          pickGrid.setAttribute("aria-label", guests.length
+            ? "Tickets 1 to 50, plus taken Special Guest slots"
+            : "Tickets 1 to 50");
           pickGrid.innerHTML = html;
         }
         buildGrid();
@@ -3777,13 +3853,16 @@
           if (k === "pending") { return "Pending verification"; }
           if (k === "confirmed") { return "Confirmed"; }
           if (k === "issued") { return "Issued"; }
+          if (k === "special guest") { return "Special Guest"; }
           if (k === "cancelled" || k === "canceled") { return "Cancelled"; }
           var t = String(raw || "").trim();
           return t || "Pending verification";
         }
-        function ticketStubHtml(numLabel, name, statusRaw) {
+        function ticketStubHtml(numLabel, name, statusRaw, isGuest) {
           var k = statusKey(statusRaw);
-          var pill = k === "issued" ? " is-issued"
+          var guest = !!isGuest || k === "special guest";
+          var pill = guest ? " is-guest"
+            : k === "issued" ? " is-issued"
             : k === "confirmed" ? " is-confirmed"
             : (k === "cancelled" || k === "canceled") ? " is-cancelled" : "";
           return "<article class=\"stub" + (pill === " is-cancelled" ? " is-cancelled" : "") + "\">"
@@ -3794,17 +3873,22 @@
             + "<p class=\"stub-num\">" + escHtml(numLabel) + "</p>"
             + "<p class=\"stub-name\">" + escHtml(name) + "</p>"
             + "<p class=\"stub-includes\">Buffet dinner · Dance performances · Bails</p>"
-            + "<div class=\"stub-foot\"><span class=\"stub-price\">$40</span>"
-            + "<span class=\"stub-pill" + pill + "\">" + escHtml(statusLabel(statusRaw)) + "</span></div>"
+            /* A Special Guest stub carries the gold Special Guest
+               tag where the status pill sits, and no $40 price —
+               it is a committee free entry, not a paid ticket. */
+            + "<div class=\"stub-foot\">" + (guest ? "" : "<span class=\"stub-price\">$40</span>")
+            + "<span class=\"stub-pill" + pill + "\">" + escHtml(guest ? "Special Guest" : statusLabel(statusRaw)) + "</span></div>"
             + "</article>";
         }
         /* The same booking printed as a Hogwarts Express ticket for
            Platform 9¾: parchment and gold instead of cream paper, but
            the identical big ticket number, masked name and status
            pill, so the information reads exactly the same. */
-        function wizardStubHtml(numLabel, name, statusRaw, title) {
+        function wizardStubHtml(numLabel, name, statusRaw, title, isGuest) {
           var k = statusKey(statusRaw);
-          var pill = k === "issued" ? " is-issued"
+          var guest = !!isGuest || k === "special guest";
+          var pill = guest ? " is-guest"
+            : k === "issued" ? " is-issued"
             : k === "confirmed" ? " is-confirmed"
             : (k === "cancelled" || k === "canceled") ? " is-cancelled" : "";
           return "<article class=\"wstub" + (pill === " is-cancelled" ? " is-cancelled" : "") + "\">"
@@ -3813,7 +3897,7 @@
             + "<p class=\"wstub-num\">" + escHtml(numLabel) + "</p>"
             + (title ? "<p class=\"wstub-title\">" + escHtml(title) + "</p>" : "")
             + "<p class=\"wstub-name\">" + escHtml(name) + "</p>"
-            + "<span class=\"stub-pill" + pill + "\">" + escHtml(statusLabel(statusRaw)) + "</span>"
+            + "<span class=\"stub-pill" + pill + "\">" + escHtml(guest ? "Special Guest" : statusLabel(statusRaw)) + "</span>"
             + "</article>";
         }
 
@@ -3843,11 +3927,14 @@
         /* ---------- the bookings list ---------- */
         function cleanFeedName(raw) {
           /* The feed's Name cell is the booking log's name field —
-             "Ticket 1 — Nitu", or several ";" separated entries for a
-             multi-ticket booking. The stub shows just the name(s). */
+             "Ticket 1 — Nitu", "Special Guest 1 — Yashoda" for a
+             guest slot, or several ";" separated entries for a
+             multi-ticket booking. The stub shows just the name(s),
+             so the guest prefix comes off here too and only the
+             person's own name is masked, same as everyone else. */
           var names = [];
           String(raw || "").split(";").forEach(function (p) {
-            var nm = p.replace(/^\s*ticket\s+\d+\s*[—–-]\s*/i, "").trim();
+            var nm = p.replace(/^\s*(?:ticket|special guest)\s+\d+\s*[—–-]\s*/i, "").trim();
             if (nm && names.indexOf(nm) === -1) { names.push(nm); }
           });
           return names.join(", ");
@@ -3863,9 +3950,31 @@
             var m = rawTickets.match(/\d+/g);
             var nums = m ? m.map(function (d) { return parseInt(d, 10); }) : [];
             if (!name && !nums.length) { return; }
-            out.push({ name: name, nums: nums, status: String(b.status == null ? "" : b.status).trim() });
+            var status = String(b.status == null ? "" : b.status).trim();
+            /* A Special Guest row: Status "Special Guest" and/or a
+               slot number above CAPACITY (51 = Special Guest 1).
+               It stays in the bookings list like any other row;
+               only its stub label and tag differ. */
+            var guest = statusKey(status) === "special guest"
+              || nums.some(function (n) { return n > CAPACITY; });
+            out.push({ name: name, nums: nums, status: status, guest: guest });
           });
           return out;
+        }
+        /* The stub's big label: "Ticket No. 4" for a paid ticket,
+           "Special Guest 1" for an assigned guest slot — the guest
+           tag in place of a ticket number, never "Ticket No. 51". */
+        function stubLabel(b) {
+          if (b.guest) {
+            var slot = null;
+            b.nums.forEach(function (n) { if (n > CAPACITY && slot === null) { slot = n; } });
+            return "Special Guest" + (slot === null ? "" : " " + (slot - CAPACITY));
+          }
+          return b.nums.length === 1
+            ? "Ticket No. " + b.nums[0]
+            : b.nums.length > 1
+              ? "Tickets " + b.nums.map(function (n) { return "No. " + n; }).join(" · ")
+              : "Ticket";
         }
         function fetchBookings() {
           return fetchPortalData().then(function (data) {
@@ -3889,12 +3998,7 @@
           }
           bookingsMsg.hidden = true;
           bookingsList.innerHTML = rows.map(function (b) {
-            var label = b.nums.length === 1
-              ? "Ticket No. " + b.nums[0]
-              : b.nums.length > 1
-                ? "Tickets " + b.nums.map(function (n) { return "No. " + n; }).join(" · ")
-                : "Ticket";
-            return ticketStubHtml(label, maskName(b.name) || "BGSS guest", b.status);
+            return ticketStubHtml(stubLabel(b), maskName(b.name) || "BGSS guest", b.status, b.guest);
           }).join("");
         }
         function loadBookings() {
@@ -3938,13 +4042,6 @@
         function wizardDisplayName(rawName) {
           return maskName(rawName) || "A mysterious traveller";
         }
-        function stubLabel(b) {
-          return b.nums.length === 1
-            ? "Ticket No. " + b.nums[0]
-            : b.nums.length > 1
-              ? "Tickets " + b.nums.map(function (n) { return "No. " + n; }).join(" · ")
-              : "Ticket";
-        }
         function renderWizardPage(rows) {
           if (!rows) {
             wizardList.innerHTML = "";
@@ -3961,7 +4058,7 @@
           wizardMsg.hidden = true;
           wizardList.innerHTML = rows.map(function (b) {
             return wizardStubHtml(stubLabel(b), wizardDisplayName(b.name), b.status,
-              isPrefectBooking(b.name) ? "Prefect of Ravenclaw" : "");
+              isPrefectBooking(b.name) ? "Prefect of Ravenclaw" : "", b.guest);
           }).join("");
         }
         function loadWizardBookings() {
